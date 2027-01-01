@@ -1,0 +1,14 @@
+# SwiftPM & Build outputs
+.build/
+build/
+.swiftpm/
+Package.resolved
+
+# Xcode & macOS
+*.xcodeproj/
+*.xcworkspace/
+xcuserdata/
+DerivedData/
+.DS_Store
+*.dmg
+*.icns

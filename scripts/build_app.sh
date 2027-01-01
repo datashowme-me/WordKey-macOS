@@ -1,0 +1,89 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+ROOT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
+BUILD_DIR="$ROOT_DIR/build"
+APP_BUNDLE="$BUILD_DIR/WordKey.app"
+CONTENTS_DIR="$APP_BUNDLE/Contents"
+MACOS_DIR="$CONTENTS_DIR/MacOS"
+RES_DIR="$CONTENTS_DIR/Resources"
+
+echo "==> 1. Building WordKey native Swift release binary..."
+cd "$ROOT_DIR"
+SDK_26="/Library/Developer/CommandLineTools/SDKs/MacOSX26.5.sdk"
+if [[ -d "$SDK_26" ]] && [[ ! -f "/Library/Developer/CommandLineTools/usr/lib/swift/host/plugins/libSwiftUIMacros.dylib" ]]; then
+  export SDKROOT="$SDK_26"
+  echo "    Using SDK: $SDKROOT"
+fi
+swift build --disable-sandbox -c release
+
+BIN_PATH="$(swift build --disable-sandbox -c release --show-bin-path)/WordKey"
+if [[ ! -f "$BIN_PATH" ]]; then
+  echo "Error: compiled binary not found at $BIN_PATH" >&2
+  exit 1
+fi
+
+echo "==> 2. Generating native macOS AppIcon.icns..."
+ICON_SRC="$ROOT_DIR/Resources/icon/wordkey_icon_source.jpg"
+mkdir -p "$BUILD_DIR"
+swift "$SCRIPT_DIR/make_icon.swift" "$ICON_SRC" "$BUILD_DIR/AppIcon.icns"
+
+echo "==> 3. Assembling WordKey.app bundle..."
+rm -rf "$APP_BUNDLE"
+mkdir -p "$MACOS_DIR" "$RES_DIR/dicts" "$RES_DIR/sounds"
+
+cp "$BIN_PATH" "$MACOS_DIR/WordKey"
+chmod +x "$MACOS_DIR/WordKey"
+cp "$BUILD_DIR/AppIcon.icns" "$RES_DIR/AppIcon.icns"
+rm -f "$BUILD_DIR/AppIcon.icns"
+
+# Bundle all 15 offline dictionaries, passages, notices & studio mechanical switch sounds
+cp -R "$ROOT_DIR/Resources/dicts/." "$RES_DIR/dicts/"
+cp -R "$ROOT_DIR/Resources/sounds/." "$RES_DIR/sounds/"
+
+cat > "$CONTENTS_DIR/Info.plist" <<'PLIST'
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleDevelopmentRegion</key>
+    <string>zh_CN</string>
+    <key>CFBundleDisplayName</key>
+    <string>WordKey</string>
+    <key>CFBundleExecutable</key>
+    <string>WordKey</string>
+    <key>CFBundleIconFile</key>
+    <string>AppIcon</string>
+    <key>CFBundleIdentifier</key>
+    <string>me.datashowme.wordkey.macos</string>
+    <key>CFBundleInfoDictionaryVersion</key>
+    <string>6.0</string>
+    <key>CFBundleName</key>
+    <string>WordKey</string>
+    <key>CFBundlePackageType</key>
+    <string>APPL</string>
+    <key>CFBundleShortVersionString</key>
+    <string>1.3.0</string>
+    <key>CFBundleVersion</key>
+    <string>1</string>
+    <key>LSApplicationCategoryType</key>
+    <string>public.app-category.education</string>
+    <key>LSMinimumSystemVersion</key>
+    <string>14.0</string>
+    <key>NSHighResolutionCapable</key>
+    <true/>
+    <key>NSHumanReadableCopyright</key>
+    <string>WordKey — Native macOS Offline Vocabulary Typing App (GPL-3.0 Dictionaries)</string>
+    <key>NSPrincipalClass</key>
+    <string>NSApplication</string>
+</dict>
+</plist>
+PLIST
+
+echo "==> 4. Ad-hoc signing WordKey.app..."
+codesign --force --deep --sign - "$APP_BUNDLE"
+
+echo "==> Done! App bundle ready at:"
+echo "    $APP_BUNDLE"
+du -sh "$APP_BUNDLE"
