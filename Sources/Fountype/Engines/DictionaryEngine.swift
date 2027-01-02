@@ -429,7 +429,7 @@ final class DictionaryEngine {
         return Self.parseAiJson(rawText, fallback: "已由自定义模型补全语境释义")
     }
 
-    private static func parseAiJson(_ raw: String, fallback: String) -> (meaning: String, contextNote: String) {
+    static func parseAiJson(_ raw: String, fallback: String) -> (meaning: String, contextNote: String) {
         let cleaned = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         if let start = cleaned.firstIndex(of: "{"), let end = cleaned.lastIndex(of: "}") {
             let sub = String(cleaned[start...end])

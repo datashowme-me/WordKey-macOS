@@ -113,50 +113,72 @@ struct SettingsView: View {
                 Toggle("显示音标", isOn: $bindableStore.settings.showPhonetic)
             }
 
-            Section("可选 BYOK AI 语境释义（自带密钥直连）") {
-                Picker("服务商", selection: Binding(
-                    get: { store.settings.byokAi.provider },
-                    set: { next in
-                        store.settings.byokAi.provider = next
-                        store.settings.byokAi.enabled = next != .none
-                        if !next.defaultBaseUrl.isEmpty {
-                            store.settings.byokAi.baseUrl = next.defaultBaseUrl
-                        }
-                        if !next.defaultModel.isEmpty {
-                            store.settings.byokAi.model = next.defaultModel
-                        }
-                        byokTestFeedback = nil
-                    }
-                )) {
-                    ForEach(AIProviderType.allCases) { p in
-                        Text(p.label).tag(p)
-                    }
+            Section("Apple 端侧智能与可选 BYOK 语境释义") {
+                let onDeviceStatus = OnDeviceIntelligence.shared.currentStatus()
+                Toggle("优先使用 Apple 端侧模型 (FoundationModels)", isOn: $bindableStore.settings.useOnDeviceAI)
+
+                HStack(spacing: 6) {
+                    Circle()
+                        .fill(onDeviceStatus.isAvailable ? WKTheme.emerald : WKTheme.amber)
+                        .frame(width: 7, height: 7)
+                    Text(onDeviceStatus.label)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
                 }
 
-                if store.settings.byokAi.provider != .none {
-                    TextField("API Base URL", text: $bindableStore.settings.byokAi.baseUrl)
-                    TextField("模型名称", text: $bindableStore.settings.byokAi.model)
-                    SecureField("API Key（仅存本机，导出备份时自动脱敏）", text: $bindableStore.settings.byokAi.apiKey)
+                if store.isGuidedProfile {
+                    Toggle("家长许可：允许引导学习（学生模式）使用外部 BYOK 模型", isOn: $bindableStore.settings.allowExternalAIInGuidedMode)
+                }
 
-                    HStack {
-                        Button {
-                            runByokTest()
-                        } label: {
-                            HStack(spacing: 6) {
-                                if testingByok { ProgressView().controlSize(.small) }
-                                Text("测试连接")
+                if !store.isGuidedProfile || store.settings.allowExternalAIInGuidedMode {
+                    Picker("外部 BYOK 服务商（降级备选）", selection: Binding(
+                        get: { store.settings.byokAi.provider },
+                        set: { next in
+                            store.settings.byokAi.provider = next
+                            store.settings.byokAi.enabled = next != .none
+                            if !next.defaultBaseUrl.isEmpty {
+                                store.settings.byokAi.baseUrl = next.defaultBaseUrl
                             }
+                            if !next.defaultModel.isEmpty {
+                                store.settings.byokAi.model = next.defaultModel
+                            }
+                            byokTestFeedback = nil
                         }
-                        .buttonStyle(.bordered)
-                        .disabled(testingByok || store.settings.byokAi.apiKey.trimmingCharacters(in: .whitespaces).isEmpty)
-
-                        if let fb = byokTestFeedback {
-                            Text(fb.text)
-                                .font(.caption)
-                                .foregroundStyle(fb.ok ? WKTheme.emerald : WKTheme.crimson)
-                                .lineLimit(2)
+                    )) {
+                        ForEach(AIProviderType.allCases) { p in
+                            Text(p.label).tag(p)
                         }
                     }
+
+                    if store.settings.byokAi.provider != .none {
+                        TextField("API Base URL", text: $bindableStore.settings.byokAi.baseUrl)
+                        TextField("模型名称", text: $bindableStore.settings.byokAi.model)
+                        SecureField("API Key（仅存本机，导出备份时自动脱敏）", text: $bindableStore.settings.byokAi.apiKey)
+
+                        HStack {
+                            Button {
+                                runByokTest()
+                            } label: {
+                                HStack(spacing: 6) {
+                                    if testingByok { ProgressView().controlSize(.small) }
+                                    Text("测试连接")
+                                }
+                            }
+                            .buttonStyle(.bordered)
+                            .disabled(testingByok || store.settings.byokAi.apiKey.trimmingCharacters(in: .whitespaces).isEmpty)
+
+                            if let fb = byokTestFeedback {
+                                Text(fb.text)
+                                    .font(.caption)
+                                    .foregroundStyle(fb.ok ? WKTheme.emerald : WKTheme.crimson)
+                                    .lineLimit(2)
+                            }
+                        }
+                    }
+                } else {
+                    Text("儿童/学生隐私保护已开启：当前模式仅使用离线词库与 Apple 端侧模型，不会向第三方 AI 服务发送任何数据。")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
                 }
             }
 
@@ -182,6 +204,13 @@ struct SettingsView: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
                     Spacer()
+                    Button("重建 Spotlight 索引") {
+                        SpotlightIndexer.shared.reindexAll(store.notebook)
+                        store.showToast("已将 \(store.notebook.count) 条生词同步至 Spotlight 索引")
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+
                     Button("备份与恢复") {
                         store.isBackupPresented = true
                         for w in NSApp.windows where w.canBecomeMain {

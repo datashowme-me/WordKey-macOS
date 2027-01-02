@@ -5,11 +5,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.regular)
         NSApp.activate(ignoringOtherApps: true)
+        DiagnosticsMonitor.shared.start()
     }
 
     func applicationWillTerminate(_ notification: Notification) {
-        // WWDC26 P0-4: Flush debounced background persistence synchronously on graceful quit (⌘Q)
+        // WWDC26 P0-4 & P1-3: Flush debounced background persistence synchronously & unregister MetricKit
         PersistenceStore.shared.flush()
+        DiagnosticsMonitor.shared.stop()
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {

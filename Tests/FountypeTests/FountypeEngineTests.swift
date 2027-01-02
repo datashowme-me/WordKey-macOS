@@ -155,6 +155,40 @@ struct FountypeEngineTests {
         #expect(keyG?.motion == .right)
     }
 
+    // MARK: - WWDC26 P1-4 / P1-5 Tests (Spotlight, FoundationModels Fallback, Child Safety)
+
+    @Test("SpotlightIndexer builds searchable item and round-trips unique identifier")
+    func spotlightIdentifierAndItem() {
+        let nb = makeNotebookWord("ephemeral", stage: 3, mistakes: 0, nextReviewAt: nil)
+        let uid = SpotlightIndexer.uniqueIdentifier(for: nb.id)
+        #expect(SpotlightIndexer.extractWordId(from: uid) == nb.id)
+        #expect(SpotlightIndexer.extractWordId(from: "other:id") == nil)
+
+        let item = SpotlightIndexer.shared.makeSearchableItem(for: nb)
+        #expect(item.domainIdentifier == SpotlightIndexer.domainIdentifier)
+        #expect(item.attributeSet.title == "ephemeral")
+    }
+
+    @Test("Guided mode defaults to blocking external BYOK AI for child safety")
+    func guidedModeChildSafetyDefaults() {
+        let defaults = AppSettings()
+        #expect(defaults.useOnDeviceAI == true)
+        #expect(defaults.allowExternalAIInGuidedMode == false)
+
+        let parsed = DictionaryEngine.parseAiJson(
+            "```json\n{\"meaning\":\"短暂的\",\"contextNote\":\"强调转瞬即逝的体验\"}\n```",
+            fallback: "fallback"
+        )
+        #expect(parsed.meaning == "短暂的")
+        #expect(parsed.contextNote == "强调转瞬即逝的体验")
+    }
+
+    @Test("OnDeviceIntelligence reports valid availability status without crashing")
+    func onDeviceStatusCheck() {
+        let status = OnDeviceIntelligence.shared.currentStatus()
+        #expect(!status.label.isEmpty)
+    }
+
     private func makeNotebookWord(
         _ word: String,
         stage: Int,

@@ -72,27 +72,30 @@
 
 ---
 
-### Phase 4 · P1 自主性 Undo 撤销与 Swift Testing 单元测试
+### Phase 4 · P1 自主性 Undo、系统智能、诊断与单元测试
 
 - [x] **4.1 删除生词本词条支持一键撤销 & `⌘Z` Undo**
   - **改动**：`AppStore.removeNotebookWord` 缓存最近删除词条与原索引，接入 `UndoManager`（支持 `⌘Z`）并在底部 Toast 提供可点击「撤销」按钮（5 秒有效期）。
   - **涉及文件**：`Sources/Fountype/ViewModels/AppStore.swift`、`Sources/Fountype/Views/MainView.swift`、`Sources/Fountype/Views/LibraryView.swift`
   - **验收标准**：删除任意生词后，点击 Toast「撤销」或按 `⌘Z` 可原位完整恢复该词条与艾宾浩斯进度。
-- [x] **4.2 补齐 Swift Testing 核心引擎单元测试（`Tests/FountypeTests/`）**
-  - **改动**：拆分可测核心模块或接入 `FountypeTests`（基于 Apple `Testing` 框架），覆盖：
-    1. `MasteryEngine.normalizeLemma`（不规则动词/复数、派生词保留、静默 e 词干、例句挖空）
-    2. `RetentionEngine`（6 阶艾宾浩斯到期排序、逾期/今日/未来状态、连续打卡 Streak、备份智能合并与 API Key 脱敏）
-    3. `DictionaryEngine`（离线词库查词、文章停用词过滤与词频排序）
-    4. `FingerMap`（十指分区与基准键方向提示）
-  - **涉及文件**：`Package.swift`、`Tests/FountypeTests/FountypeEngineTests.swift`
-  - **验收标准**：`swift test` 全部用例 100% 通过。
+- [x] **4.2 接入 `CoreSpotlight` 语义索引与 `AppIntents` 快捷指令**
+  - **改动**：新增 `SpotlightIndexer.swift` 将生词本同步至 macOS Spotlight（`⌘Space` 搜词直达 Fountype 默写）；新增 `FountypeIntents.swift` 暴露「开始今日艾宾浩斯复习」「查询复习进度」「打开指定离线词库」三大系统意图与 `AppShortcutsProvider`。
+  - **涉及文件**：`Sources/Fountype/Engines/SpotlightIndexer.swift`、`Sources/Fountype/Engines/FountypeIntents.swift`、`Sources/Fountype/Views/MainView.swift`
+- [x] **4.3 接入 Apple 端侧 `FoundationModels` + 优雅降级 + Guided 儿童安全护栏**
+  - **改动**：新增 `OnDeviceIntelligence.swift`（`@available(macOS 26.0, *)` 优先调用端侧 `SystemLanguageModel` 免 Key 本地生成语境释义，旧系统/不支持地区自动降级 BYOK 或离线词典）；Guided 学生模式默认阻断第三方 BYOK 联网调用，需家长在设置中显式解锁。
+  - **涉及文件**：`Sources/Fountype/Engines/OnDeviceIntelligence.swift`、`Sources/Fountype/ViewModels/AppStore.swift`、`Sources/Fountype/Views/SettingsView.swift`
+- [x] **4.4 接入 `MetricKit` 性能与崩溃诊断订阅**
+  - **改动**：新增 `DiagnosticsMonitor.swift` 在应用启动时订阅 `MXMetricManager.shared`，将性能/挂起/崩溃诊断快照落盘至 `~/Library/Application Support/Fountype/diagnostics/`（自动轮转保留最近 10 份）。
+  - **涉及文件**：`Sources/Fountype/Engines/DiagnosticsMonitor.swift`、`Sources/Fountype/FountypeApp.swift`
+- [x] **4.5 补齐 Swift Testing 核心引擎单元测试（`Tests/FountypeTests/`）**
+  - **改动**：基于 Apple `Testing` 框架覆盖 `MasteryEngine`、`RetentionEngine`、`DictionaryEngine`、`FingerMap`、`SpotlightIndexer`、`OnDeviceIntelligence` 与儿童安全默认策略，共 10 项单元测试。
+  - **涉及文件**：`Package.swift`、`Tests/FountypeTests/FountypeEngineTests.swift`、`scripts/run_tests.sh`
+  - **验收标准**：`./scripts/run_tests.sh` 10/10 全部通过。
 
 ---
 
 ### Phase 5 · P2 Xcode 27 / macOS 27 发布前专项（待完整 Xcode 27 环境就绪）
 
-- [ ] **5.1 使用 Xcode 27 + macOS 27 SDK 编译回归**（替代当前 CLT 的 `MacOSX26.5.sdk` 回退），在 Release 构建上用 Instruments 27 跑一次 Hangs / Time Profiler 基线。
+- [ ] **5.1 使用 Xcode 27 + macOS 27 SDK 编译回归**（替代当前 CLT 的 `MacOSX26.5.sdk` 回退），在 Release 构建上用 Instruments 27 跑一次 Hangs / Time Profiler 基线，并采用 macOS 27 专属工具栏 API（`.visibilityPriority`、`ToolbarOverflowMenu`、`.reorderable()`）。
 - [ ] **5.2 Icon Composer 多层 Liquid Glass 图标**：重做墨玉绿键帽多层图标，支持浅色/深色/着色/玻璃折射预览。
-- [ ] **5.3 App Intents + Spotlight 语义索引**：将生词本实体接入 `IndexedEntity`，暴露「开始今日艾宾浩斯复习」「开始 1 分钟微练习」系统动作，并编写 `AppIntentsTesting`。
-- [ ] **5.4 Apple 端侧 `FoundationModels` 优先语境释义**：在支持 Apple Intelligence 的 Mac 上默认免 Key 离线生成语境例句解释，不支持地区/旧系统自动回退 BYOK 或纯离线词库。
-- [ ] **5.5 WidgetKit 桌面小组件 & Guided 模式儿童安全开关**：桌面展示今日待复习词数/连击，Guided 模式下默认隐藏外部 AI 联网配置入口。
+- [ ] **5.3 WidgetKit 桌面小组件 & `AppIntentsTesting`**：桌面展示今日待复习词数/连击，并补充 Xcode 27 `AppIntentsTesting` 自动化测试。

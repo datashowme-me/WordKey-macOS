@@ -277,12 +277,15 @@ struct AppSettings: Codable, Equatable {
     var taskSize: Int = 12
     var wordOrder: WordOrderMode = .default
     var wordFont: WordFontStyle = .serif
+    var useOnDeviceAI: Bool = true
+    var allowExternalAIInGuidedMode: Bool = false
     var byokAi: ByokAiConfig = ByokAiConfig()
 
     enum CodingKeys: String, CodingKey {
         case workspaceProfile, hasCompletedOnboarding, accent, dictationMode, autoPlayAudio
         case useOnlineVoice, audioRate, audioRepeat, keySound, keySoundProfile
-        case fingerHints, showMeaning, showPhonetic, theme, taskSize, wordOrder, wordFont, byokAi
+        case fingerHints, showMeaning, showPhonetic, theme, taskSize, wordOrder, wordFont
+        case useOnDeviceAI, allowExternalAIInGuidedMode, byokAi
     }
 
     init() {}
@@ -306,6 +309,8 @@ struct AppSettings: Codable, Equatable {
         taskSize = try c.decodeIfPresent(Int.self, forKey: .taskSize) ?? 12
         wordOrder = try c.decodeIfPresent(WordOrderMode.self, forKey: .wordOrder) ?? .default
         wordFont = try c.decodeIfPresent(WordFontStyle.self, forKey: .wordFont) ?? .serif
+        useOnDeviceAI = try c.decodeIfPresent(Bool.self, forKey: .useOnDeviceAI) ?? true
+        allowExternalAIInGuidedMode = try c.decodeIfPresent(Bool.self, forKey: .allowExternalAIInGuidedMode) ?? false
         byokAi = try c.decodeIfPresent(ByokAiConfig.self, forKey: .byokAi) ?? ByokAiConfig()
     }
 }

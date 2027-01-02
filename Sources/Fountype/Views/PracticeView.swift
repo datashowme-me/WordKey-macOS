@@ -468,7 +468,7 @@ struct PracticeView: View {
                 }
                 .buttonStyle(.plain)
 
-                if word.aiContextNote == nil && store.settings.byokAi.enabled && !store.settings.byokAi.apiKey.isEmpty {
+                if word.aiContextNote == nil && store.canUseAIEnrichment {
                     Button {
                         isLoadingAI = true
                         aiErrorMessage = ""

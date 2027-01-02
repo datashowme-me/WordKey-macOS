@@ -133,6 +133,8 @@ final class AppStore {
 
         startClockTimer()
         installKeyboardMonitor()
+        FountypeIntentRouter.shared.attach(self)
+        SpotlightIndexer.shared.reindexAll(self.notebook)
     }
 
     deinit {
@@ -235,6 +237,18 @@ final class AppStore {
 
     var isGuidedProfile: Bool {
         settings.workspaceProfile == .guided
+    }
+
+    /// Guided (student) mode blocks external 3rd-party AI calls unless explicitly unlocked by a parent (WWDC26 P1-5).
+    var isExternalBYOKAllowed: Bool {
+        let configured = settings.byokAi.enabled && !settings.byokAi.apiKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        guard configured else { return false }
+        return !isGuidedProfile || settings.allowExternalAIInGuidedMode
+    }
+
+    var canUseAIEnrichment: Bool {
+        let onDeviceReady = settings.useOnDeviceAI && OnDeviceIntelligence.shared.currentStatus().isAvailable
+        return onDeviceReady || isExternalBYOKAllowed
     }
 
     func selectWorkspaceProfile(_ profile: WorkspaceProfile, finishOnboarding: Bool = false) {
@@ -926,6 +940,7 @@ final class AppStore {
             }
             item.lastPracticedAt = nowMs
             notebook[idx] = item
+            SpotlightIndexer.shared.indexWord(item)
         } else {
             let created = NotebookWordItem(
                 id: word.id.isEmpty ? "nb-\(lemma)-\(Int(nowMs))" : word.id,
@@ -963,6 +978,7 @@ final class AppStore {
                 lastReviewedAt: nil
             )
             notebook.insert(created, at: 0)
+            SpotlightIndexer.shared.indexWord(created)
         }
         persistState()
     }
@@ -1014,6 +1030,7 @@ final class AppStore {
         notebook[idx].reviewStage = next ? RetentionEngine.maxStage : 0
         notebook[idx].nextReviewAt = next ? nil : RetentionEngine.startOfLocalDayMs()
         if !next { notebook[idx].lastReviewedAt = nil }
+        SpotlightIndexer.shared.indexWord(notebook[idx])
         persistState()
     }
 
@@ -1021,6 +1038,7 @@ final class AppStore {
         guard let idx = notebook.firstIndex(where: { $0.id == wordId }) else { return }
         let removed = notebook.remove(at: idx)
         lastDeletedEntry = (removed, idx)
+        SpotlightIndexer.shared.removeWord(id: removed.id)
         persistState()
 
         undoManager?.registerUndo(withTarget: self) { target in
@@ -1040,6 +1058,7 @@ final class AppStore {
         let safeIdx = max(0, min(index, notebook.count))
         notebook.insert(item, at: safeIdx)
         lastDeletedEntry = nil
+        SpotlightIndexer.shared.indexWord(item)
         persistState()
         showToast("已恢复「\(item.word)」至生词本")
     }
@@ -1060,16 +1079,34 @@ final class AppStore {
 
     func enrichCurrentWordWithAI() async throws {
         guard let w = currentWord else { return }
-        let res = try await DictionaryEngine.shared.fetchByokContextDefinition(
-            word: w.word,
-            sentence: w.sentence,
-            config: settings.byokAi
-        )
+        let res: (meaning: String, contextNote: String)
+        let sourceTag: String
+
+        // Tier 1 (WWDC26 P1-4): Prefer Apple on-device FoundationModels (zero API key, 100% local privacy)
+        if settings.useOnDeviceAI && OnDeviceIntelligence.shared.currentStatus().isAvailable {
+            res = try await OnDeviceIntelligence.shared.explainWordInContext(word: w.word, sentence: w.sentence)
+            sourceTag = "Apple 端侧模型"
+        } else if isExternalBYOKAllowed {
+            // Tier 2: Optional user-supplied BYOK endpoint (gated by parental toggle in Guided mode)
+            res = try await DictionaryEngine.shared.fetchByokContextDefinition(
+                word: w.word,
+                sentence: w.sentence,
+                config: settings.byokAi
+            )
+            sourceTag = settings.byokAi.provider.label
+        } else {
+            throw NSError(
+                domain: "Fountype",
+                code: 503,
+                userInfo: [NSLocalizedDescriptionKey: OnDeviceIntelligence.shared.currentStatus().label]
+            )
+        }
+
         if let idx = words.firstIndex(where: { $0.id == w.id }) {
             if !res.meaning.isEmpty { words[idx].meaning = res.meaning }
             words[idx].aiContextNote = res.contextNote
         }
-        showToast("AI 语境释义已补全")
+        showToast("已由 \(sourceTag) 补全语境释义")
     }
 
     // MARK: - Daily Check-in & Badges
@@ -1166,6 +1203,7 @@ final class AppStore {
         history = finalPayload.history
         totalPracticed = finalPayload.totalPracticed
         learnerProfile = finalPayload.learnerProfile
+        SpotlightIndexer.shared.reindexAll(notebook)
         persistState()
 
         showToast("已完成\(mode == .merge ? "智能合并" : "完整覆盖")：当前共 \(notebook.count) 条词汇")

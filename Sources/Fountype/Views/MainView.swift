@@ -1,5 +1,6 @@
 import SwiftUI
 import AppKit
+import CoreSpotlight
 
 /// Configures the host NSWindow for WWDC26 P0 lifecycle compliance:
 /// - Graceful quit even when a sheet is presented (`preventsApplicationTerminationWhenModal = false`)
@@ -148,6 +149,12 @@ struct MainView: View {
         }
         .onChange(of: undoManager) { _, next in
             store.undoManager = next
+        }
+        .onContinueUserActivity(CSSearchableItemActionType) { activity in
+            if let uid = activity.userInfo?[CSSearchableItemActivityIdentifier] as? String,
+               let wordId = SpotlightIndexer.extractWordId(from: uid) {
+                FountypeIntentRouter.shared.dispatch(.practiceWordId(wordId))
+            }
         }
         .sheet(isPresented: $bindableStore.isOnboardingPresented) {
             OnboardingProfileSheet()
