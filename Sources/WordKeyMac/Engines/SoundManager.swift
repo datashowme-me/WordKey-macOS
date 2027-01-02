@@ -54,18 +54,21 @@ final class SoundManager: NSObject, AVAudioPlayerDelegate, AVSpeechSynthesizerDe
         preloadDefaultSamples()
     }
 
+    private var mixerFormat: AVAudioFormat?
+
     private func setupAudioEngine() {
         let mixer = engine.mainMixerNode
         let format = mixer.outputFormat(forBus: 0)
-        guard format.channelCount > 0 else { return }
+        guard format.channelCount > 0, format.sampleRate > 0 else { return }
+        self.mixerFormat = format
 
         for _ in 0..<8 {
             let player = AVAudioPlayerNode()
             let pitch = AVAudioUnitTimePitch()
             engine.attach(player)
             engine.attach(pitch)
-            engine.connect(player, to: pitch, format: nil)
-            engine.connect(pitch, to: mixer, format: nil)
+            engine.connect(player, to: pitch, format: format)
+            engine.connect(pitch, to: mixer, format: format)
             playerPool.append(player)
             pitchNodes.append(pitch)
         }
@@ -106,13 +109,35 @@ final class SoundManager: NSObject, AVAudioPlayerDelegate, AVSpeechSynthesizerDe
         }
         let frameCount = AVAudioFrameCount(file.length)
         guard frameCount > 0,
-              let buffer = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: frameCount) else {
+              let srcBuffer = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: frameCount) else {
             return nil
         }
         do {
-            try file.read(into: buffer)
-            pcmBuffers[filename] = buffer
-            return buffer
+            try file.read(into: srcBuffer)
+            if let targetFormat = mixerFormat, targetFormat != srcBuffer.format,
+               let converter = AVAudioConverter(from: srcBuffer.format, to: targetFormat) {
+                let ratio = targetFormat.sampleRate / srcBuffer.format.sampleRate
+                let outFrames = AVAudioFrameCount(Double(srcBuffer.frameLength) * ratio) + 64
+                if let outBuffer = AVAudioPCMBuffer(pcmFormat: targetFormat, frameCapacity: outFrames) {
+                    var error: NSError?
+                    var consumed = false
+                    converter.convert(to: outBuffer, error: &error) { _, outStatus in
+                        if consumed {
+                            outStatus.pointee = .endOfStream
+                            return nil
+                        }
+                        consumed = true
+                        outStatus.pointee = .haveData
+                        return srcBuffer
+                    }
+                    if error == nil && outBuffer.frameLength > 0 {
+                        pcmBuffers[filename] = outBuffer
+                        return outBuffer
+                    }
+                }
+            }
+            pcmBuffers[filename] = srcBuffer
+            return srcBuffer
         } catch {
             return nil
         }
@@ -130,13 +155,6 @@ final class SoundManager: NSObject, AVAudioPlayerDelegate, AVSpeechSynthesizerDe
         player.stop()
         pitch.pitch = pitchCents
         player.volume = volume
-
-        let mixer = engine.mainMixerNode
-        engine.disconnectNodeOutput(player)
-        engine.disconnectNodeOutput(pitch)
-        engine.connect(player, to: pitch, format: buffer.format)
-        engine.connect(pitch, to: mixer, format: buffer.format)
-
         player.scheduleBuffer(buffer, at: nil, options: [], completionHandler: nil)
         player.play()
     }

@@ -142,8 +142,11 @@ struct MenuBarBurstView: View {
         .frame(width: 300)
         .background(WKTheme.canvas(scheme))
         .onAppear {
+            NSApp.activate(ignoringOtherApps: true)
             if burstWords.isEmpty { startNewBurst() }
-            isInputFocused = true
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) {
+                isInputFocused = true
+            }
         }
         .onReceive(timer) { _ in
             guard isTimerRunning && !burstFinished else { return }

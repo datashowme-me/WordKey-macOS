@@ -74,6 +74,7 @@ final class AppStore: ObservableObject {
     private var typingStarted = false
     private var pendingClockSec = 0
     private var clockTimer: Timer?
+    private var keyEventMonitor: Any?
     private var toastWorkItem: DispatchWorkItem?
     private var completeWorkItem: DispatchWorkItem?
     private var errorFlashWorkItem: DispatchWorkItem?
@@ -117,10 +118,89 @@ final class AppStore: ObservableObject {
         }
 
         startClockTimer()
+        installKeyboardMonitor()
     }
 
     deinit {
         clockTimer?.invalidate()
+        if let monitor = keyEventMonitor {
+            NSEvent.removeMonitor(monitor)
+        }
+    }
+
+    // MARK: - Reliable Native macOS Keystroke Capture (works even under Chinese IME)
+
+    private static let ansiKeyCodeMap: [UInt16: Character] = [
+        0: "a", 1: "s", 2: "d", 3: "f", 4: "h", 5: "g", 6: "z", 7: "x", 8: "c", 9: "v",
+        11: "b", 12: "q", 13: "w", 14: "e", 15: "r", 16: "y", 17: "t",
+        18: "1", 19: "2", 20: "3", 21: "4", 22: "6", 23: "5", 25: "9", 26: "7", 27: "-", 28: "8", 29: "0",
+        31: "o", 32: "u", 34: "i", 35: "p", 37: "l", 38: "j", 39: "'", 40: "k", 41: ";",
+        43: ",", 44: "/", 45: "n", 46: "m", 47: ".", 49: " "
+    ]
+
+    private func installKeyboardMonitor() {
+        keyEventMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+            guard let self else { return event }
+
+            // Only intercept keystrokes in the main WordKey window (never in MenuBarExtra popover or sheets)
+            guard let win = event.window, win.canBecomeMain, win.attachedSheet == nil else {
+                return event
+            }
+
+            // Escape closes Command Palette if open
+            if self.isCommandPalettePresented {
+                if event.keyCode == 53 {
+                    self.isCommandPalettePresented = false
+                    return nil
+                }
+                return event
+            }
+
+            guard self.activeSection == .practice, !self.isAnySheetOpen else {
+                return event
+            }
+
+            // Let Cmd / Ctrl / Opt shortcuts pass through to macOS menus
+            let mods = event.modifierFlags.intersection([.command, .control, .option])
+            if !mods.isEmpty {
+                return event
+            }
+
+            // Yield if user is actively typing inside a TextField / TextEditor
+            if let responder = win.firstResponder, responder is NSTextView {
+                return event
+            }
+
+            switch event.keyCode {
+            case 48: // Tab -> Replay pronunciation
+                self.playCurrentWordAudio()
+                return nil
+            case 53: // Escape -> Reset current word
+                self.handleResetCurrentWord()
+                return nil
+            case 51: // Delete / Backspace
+                self.handleBackspace()
+                return nil
+            case 49: // Space
+                self.handleCharacterInput(" ")
+                return nil
+            default:
+                break
+            }
+
+            // Prefer ASCII charactersIgnoringModifiers; fall back to ANSI keyCode map so Chinese IME never blocks typing
+            let allowed = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: " '-.,/"))
+            if let raw = event.charactersIgnoringModifiers, raw.count == 1, let ch = raw.first,
+               let scalar = ch.unicodeScalars.first, scalar.isASCII, allowed.contains(scalar) {
+                self.handleCharacterInput(ch)
+                return nil
+            }
+            if let mapped = Self.ansiKeyCodeMap[event.keyCode] {
+                self.handleCharacterInput(mapped)
+                return nil
+            }
+            return event
+        }
     }
 
     // MARK: - Computed Properties

@@ -1,78 +1,6 @@
 import SwiftUI
 import AppKit
 
-/// Captures physical macOS keyboard typing without requiring a focused TextField,
-/// while yielding whenever a TextField/NSTextView is editing or any modal/palette is open.
-private struct KeyEventCaptureBridge: NSViewRepresentable {
-    let isEnabled: Bool
-    let onChar: (Character) -> Void
-    let onBackspace: () -> Void
-    let onTab: () -> Void
-    let onEscape: () -> Void
-
-    final class Coordinator {
-        var monitor: Any?
-        var isEnabled: Bool = true
-        var onChar: (Character) -> Void = { _ in }
-        var onBackspace: () -> Void = {}
-        var onTab: () -> Void = {}
-        var onEscape: () -> Void = {}
-
-        deinit {
-            if let monitor { NSEvent.removeMonitor(monitor) }
-        }
-    }
-
-    func makeCoordinator() -> Coordinator {
-        let coord = Coordinator()
-        coord.isEnabled = isEnabled
-        coord.onChar = onChar
-        coord.onBackspace = onBackspace
-        coord.onTab = onTab
-        coord.onEscape = onEscape
-
-        coord.monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak coord] event in
-            guard let coord, coord.isEnabled else { return event }
-            let mods = event.modifierFlags.intersection([.command, .control, .option])
-            if !mods.isEmpty { return event }
-            if let responder = NSApp.keyWindow?.firstResponder, responder is NSTextView {
-                return event
-            }
-
-            switch event.keyCode {
-            case 48: coord.onTab(); return nil
-            case 53: coord.onEscape(); return nil
-            case 51: coord.onBackspace(); return nil
-            default: break
-            }
-
-            if let chars = event.characters, chars.count == 1, let ch = chars.first {
-                let allowed = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: " '-.,/"))
-                if let scalar = ch.unicodeScalars.first, allowed.contains(scalar) {
-                    coord.onChar(ch)
-                    return nil
-                }
-            }
-            return event
-        }
-        return coord
-    }
-
-    func updateNSView(_ nsView: NSView, context: Context) {
-        context.coordinator.isEnabled = isEnabled
-        context.coordinator.onChar = onChar
-        context.coordinator.onBackspace = onBackspace
-        context.coordinator.onTab = onTab
-        context.coordinator.onEscape = onEscape
-    }
-
-    func makeNSView(context: Context) -> NSView {
-        let v = NSView(frame: .zero)
-        v.isHidden = true
-        return v
-    }
-}
-
 struct PracticeView: View {
     @EnvironmentObject private var store: AppStore
     @Environment(\.colorScheme) private var scheme
@@ -89,15 +17,6 @@ struct PracticeView: View {
     var body: some View {
         ZStack {
             WKTheme.canvas(scheme).ignoresSafeArea()
-
-            KeyEventCaptureBridge(
-                isEnabled: store.activeSection == .practice && !store.isAnySheetOpen,
-                onChar: { store.handleCharacterInput($0) },
-                onBackspace: { store.handleBackspace() },
-                onTab: { store.playCurrentWordAudio() },
-                onEscape: { store.handleResetCurrentWord() }
-            )
-            .frame(width: 0, height: 0)
 
             VStack(spacing: 0) {
                 unifiedMinimalToolbar
@@ -116,7 +35,10 @@ struct PracticeView: View {
                                 KeyboardFingerGuideView(
                                     targetChar: store.nextExpectedCharacter,
                                     hasErrorFlash: store.hasErrorFlash,
-                                    profile: store.settings.workspaceProfile
+                                    profile: store.settings.workspaceProfile,
+                                    onKeyTap: { ch in
+                                        store.handleCharacterInput(ch)
+                                    }
                                 )
                                 .frame(maxWidth: isGuided ? 800 : 720)
                             }

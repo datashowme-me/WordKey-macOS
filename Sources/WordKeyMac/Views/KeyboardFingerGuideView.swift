@@ -14,6 +14,7 @@ struct KeyboardFingerGuideView: View {
     let targetChar: Character?
     let hasErrorFlash: Bool
     let profile: WorkspaceProfile
+    var onKeyTap: ((Character) -> Void)? = nil
 
     @Environment(\.colorScheme) private var scheme
 
@@ -98,6 +99,10 @@ struct KeyboardFingerGuideView: View {
                 .foregroundStyle(isTarget ? accent : WKTheme.muted(scheme))
         }
         .frame(width: w, height: h)
+        .contentShape(Rectangle())
+        .onTapGesture {
+            if let ch = keyDef.key.first { onKeyTap?(ch) }
+        }
         .animation(.easeOut(duration: 0.14), value: isTarget)
     }
 
@@ -254,6 +259,10 @@ struct KeyboardFingerGuideView: View {
                 .foregroundStyle(isTarget ? Color.white : WKTheme.ink(scheme))
         }
         .frame(width: w, height: h)
+        .contentShape(Rectangle())
+        .onTapGesture {
+            if let ch = keyDef.key.first { onKeyTap?(ch) }
+        }
         .scaleEffect(isTarget ? 1.06 : 1.0)
         .animation(.spring(response: 0.2, dampingFraction: 0.72), value: isTarget)
         .anchorPreference(key: KeyAnchorPreferenceKey.self, value: .bounds) { anchor in
