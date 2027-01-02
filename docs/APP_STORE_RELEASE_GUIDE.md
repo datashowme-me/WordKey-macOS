@@ -25,7 +25,7 @@
 
 隐私政策与支持页现在就在仓库的 `docs/` 根目录（`docs/index.html`、`docs/privacy.html`、`docs/support.html`），可直接作为 Pages 源：
 
-1. 推送仓库到 GitHub → **Settings → Pages** → Source 选 `Deploy from a branch` → Branch `main`，目录选 **`/docs`**。
+已通过 API 启用：**Settings → Pages** → Branch `main`，目录 **`/docs`**（`https://datashowme-me.github.io/WordKey-macOS/`）。
 2. 拿到两个公网 HTTPS 地址填入 App Store Connect：
    - **Privacy Policy URL**：`https://datashowme-me.github.io/WordKey-macOS/privacy.html`
    - **Support URL**：`https://datashowme-me.github.io/WordKey-macOS/support.html`
@@ -107,6 +107,6 @@ App Store 之外的第二条分发通道（下载量不受沙盒限制、可覆�
 - [x] 隐私清单随包、`NSPrivacyCollectedDataTypes = []`
 - [x] 出口合规 `ITSAppUsesNonExemptEncryption = false`
 - [ ] App Store Connect 记录 + 文案 + 截图已上传
-- [ ] 隐私政策 / 支持 URL 已公网可访问（HTTP 200）
+- [x] 隐私政策 / 支持 URL 已公网可访问（GitHub Pages main//docs，已上线）
 - [ ] 审核备注已填写（BYOK 说明 + 无登录/无内购说明）
 - [ ] 版本号已按本次发布递增

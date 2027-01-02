@@ -20,6 +20,11 @@
 | 次分类 | 效率（Productivity） |
 | 价格 | 免费（无内购、无订阅、无广告） |
 | 年龄分级 | **4+**（问卷全部选「无」；**不要**勾选「专为儿童设计 / Made for Kids」） |
+| Privacy Policy URL | `https://datashowme-me.github.io/WordKey-macOS/privacy.html` |
+| Support URL | `https://datashowme-me.github.io/WordKey-macOS/support.html` |
+| Marketing URL（可选） | `https://datashowme-me.github.io/WordKey-macOS/` |
+
+> 以上两个法务链接已上线（HTTP 200，GitHub Pages 源为仓库 `main` 分支 `/docs` 目录）。
 
 ### 销售范围（Pricing and Availability）
 
