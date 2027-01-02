@@ -55,6 +55,8 @@ archive_and_export() {
   if [[ "$SKIP_ARCHIVE" != "1" ]]; then
     echo "==> [$platform] Archiving..."
     rm -rf "$archive_path"
+    local log="$BUILD_DIR/archive-$platform.log"
+    set +e
     xcodebuild \
       -project "$ROOT_DIR/Fountype.xcodeproj" \
       -scheme Fountype \
@@ -62,19 +64,38 @@ archive_and_export() {
       -configuration Release \
       -archivePath "$archive_path" \
       -allowProvisioningUpdates \
-      archive | grep -E "Signing Identity|Provisioning Profile|error:|ARCHIVE (SUCCEEDED|FAILED)" || true
-    [[ -d "$archive_path" ]] || { echo "错误：[$platform] 归档失败" >&2; exit 1; }
+      archive >"$log" 2>&1
+    local rc=$?
+    set -e
+    grep -E "Signing Identity|Provisioning Profile|error:|ARCHIVE (SUCCEEDED|FAILED)" "$log" || true
+    if [[ $rc -ne 0 || ! -d "$archive_path" ]]; then
+      echo "错误：[$platform] 归档失败，完整日志：$log" >&2
+      exit 1
+    fi
   fi
 
   echo "==> [$platform] Exporting (destination=$([[ "$UPLOAD" == "1" ]] && echo upload || echo export))..."
   rm -rf "$export_path"
   make_export_options "$export_plist"
+  local export_log="$BUILD_DIR/export-$platform.log"
+  set +e
   xcodebuild \
     -exportArchive \
     -archivePath "$archive_path" \
     -exportPath "$export_path" \
     -exportOptionsPlist "$export_plist" \
-    -allowProvisioningUpdates | grep -E "Exported|Upload|error:|EXPORT (SUCCEEDED|FAILED)" || true
+    -allowProvisioningUpdates >"$export_log" 2>&1
+  local export_rc=$?
+  set -e
+  grep -E "Exported|Upload|error:|EXPORT (SUCCEEDED|FAILED)" "$export_log" || true
+  if [[ $export_rc -ne 0 ]]; then
+    echo "错误：[$platform] 导出/上传失败，完整日志：$export_log" >&2
+    if [[ "$UPLOAD" == "1" ]] && grep -q "App record with bundle identifier" "$export_log"; then
+      echo "      提示：App Store Connect 里还没有 me.datashowme.fountype 的 App 记录，" >&2
+      echo "      请先按 docs/appstore/ASC_METADATA.md 第 0 节建好多平台 App 记录，再重新运行 UPLOAD=1。" >&2
+    fi
+    exit 1
+  fi
 
   if [[ "$UPLOAD" != "1" ]]; then
     ls -lh "$export_path" | grep -E "\.ipa|\.pkg" || true

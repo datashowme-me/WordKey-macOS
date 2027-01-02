@@ -106,7 +106,8 @@ App Store 之外的第二条分发通道（下载量不受沙盒限制、可覆�
 - [x] App 图标 1024×1024 无 alpha
 - [x] 隐私清单随包、`NSPrivacyCollectedDataTypes = []`
 - [x] 出口合规 `ITSAppUsesNonExemptEncryption = false`
-- [ ] App Store Connect 记录 + 文案 + 截图已上传
+- [ ] App Store Connect 记录已创建（**当前缺失，已实测上传被 Apple 拒绝**）
+- [ ] 文案 + 截图已填、构建已上传
 - [x] 隐私政策 / 支持 URL 已公网可访问（GitHub Pages main//docs，已上线）
 - [ ] 审核备注已填写（BYOK 说明 + 无登录/无内购说明）
 - [ ] 版本号已按本次发布递增

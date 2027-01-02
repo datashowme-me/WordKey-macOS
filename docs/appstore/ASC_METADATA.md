@@ -7,6 +7,10 @@
 
 ## 0. 先在 App Store Connect 建 App 记录
 
+> ⚠️ 实测（2026-01-02）：`me.datashowme.fountype` 在 App Store Connect **尚无 App 记录**，上传会报
+> `App record with bundle identifier "me.datashowme.fountype" not found on App Store Connect`。
+> 这一步只能在 ASC 网页端手工点一次，App Store Connect API 无法代建。
+
 | 字段 | 填写值 |
 | --- | --- |
 | 平台 | **iOS** + **macOS**（同一个 App 记录，多平台；先在 iOS 建好后在「App 信息」里加 macOS 平台） |
