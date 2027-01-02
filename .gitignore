@@ -12,3 +12,7 @@ DerivedData/
 .DS_Store
 *.dmg
 *.icns
+
+# Compiled capture helpers (built on demand by scripts/tools/capture_store_screenshots.py)
+scripts/tools/winlist
+scripts/tools/keyshot
