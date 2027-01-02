@@ -23,8 +23,10 @@ DMG_PATH="$BUILD_DIR/$DMG_NAME"
 STAGING_DIR="$(mktemp -d /tmp/fountype-dmg.XXXXXX)"
 trap 'rm -rf "$STAGING_DIR"' EXIT
 
-echo "==> 1. Building Release Fountype.app..."
-"$SCRIPT_DIR/build_app.sh"
+if [[ "${SKIP_BUILD:-0}" != "1" ]]; then
+  echo "==> 1. Building Release Fountype.app..."
+  "$SCRIPT_DIR/build_app.sh"
+fi
 
 if [[ -n "${SIGN_IDENTITY:-}" ]]; then
   echo "==> 2. Signing Fountype.app with Developer ID & Hardened Runtime..."

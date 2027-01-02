@@ -287,7 +287,10 @@ struct MainView: View {
             .padding(.horizontal, 12)
             .padding(.bottom, 8)
 
-            List(selection: $bindableStore.activeSection) {
+            List(selection: Binding<AppSection?>(
+                get: { store.activeSection },
+                set: { if let next = $0 { store.activeSection = next } }
+            )) {
                 Section("核心工作区") {
                     ForEach(AppSection.allCases) { section in
                         Label {

@@ -158,7 +158,11 @@ struct A4WorksheetSheet: View {
             .frame(width: 280)
             .background(WKTheme.surface(scheme))
         }
+        #if os(macOS)
         .frame(width: 920, height: 680)
+        #else
+        .frame(minWidth: 680, minHeight: 540)
+        #endif
     }
 
     private var printableA4Paper: some View {

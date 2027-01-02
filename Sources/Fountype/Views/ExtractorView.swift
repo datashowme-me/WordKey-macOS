@@ -45,12 +45,34 @@ struct ExtractorView: View {
         ZStack {
             WKTheme.canvas(scheme).ignoresSafeArea()
 
+            #if os(macOS)
             HSplitView {
                 leftArticlePane
                     .frame(minWidth: 420, maxWidth: .infinity)
                 rightExtractedPane
                     .frame(minWidth: 350, idealWidth: 410, maxWidth: 490)
             }
+            #else
+            GeometryReader { geo in
+                if geo.size.width >= 760 {
+                    HStack(spacing: 0) {
+                        leftArticlePane
+                            .frame(maxWidth: .infinity)
+                        Divider().overlay(WKTheme.border(scheme))
+                        rightExtractedPane
+                            .frame(width: min(400, geo.size.width * 0.42))
+                    }
+                } else {
+                    VStack(spacing: 0) {
+                        leftArticlePane
+                            .frame(maxHeight: geo.size.height * 0.48)
+                        Divider().overlay(WKTheme.border(scheme))
+                        rightExtractedPane
+                            .frame(maxHeight: .infinity)
+                    }
+                }
+            }
+            #endif
         }
         .onAppear {
             if extractedWords.isEmpty { runExtraction() }

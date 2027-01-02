@@ -39,7 +39,7 @@ final class OnDeviceIntelligence {
 
     func currentStatus() -> OnDeviceAIStatus {
         #if canImport(FoundationModels)
-        if #available(macOS 26.0, *) {
+        if #available(macOS 26.0, iOS 26.0, *) {
             switch SystemLanguageModel.default.availability {
             case .available:
                 return .available
@@ -62,7 +62,7 @@ final class OnDeviceIntelligence {
 
     func explainWordInContext(word: String, sentence: String) async throws -> (meaning: String, contextNote: String) {
         #if canImport(FoundationModels)
-        if #available(macOS 26.0, *) {
+        if #available(macOS 26.0, iOS 26.0, *) {
             guard case .available = SystemLanguageModel.default.availability else {
                 throw NSError(
                     domain: "Fountype",

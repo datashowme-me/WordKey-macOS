@@ -98,8 +98,8 @@
 
 ---
 
-### Phase 5 · P2 Xcode 27 / macOS 27 发布前专项（待完整 Xcode 27 环境就绪）
+### Phase 5 · P2 Xcode 27 / macOS 27 + iPadOS 27 双端上架专项
 
-- [ ] **5.1 使用 Xcode 27 + macOS 27 SDK 编译回归**（替代当前 CLT 的 `MacOSX26.5.sdk` 回退），在 Release 构建上用 Instruments 27 跑一次 Hangs / Time Profiler 基线，并采用 macOS 27 专属工具栏 API（`.visibilityPriority`、`ToolbarOverflowMenu`、`.reorderable()`）。
-- [ ] **5.2 Icon Composer 多层 Liquid Glass 图标**：重做墨玉绿键帽多层图标，支持浅色/深色/着色/玻璃折射预览。
-- [ ] **5.3 WidgetKit 桌面小组件 & `AppIntentsTesting`**：桌面展示今日待复习词数/连击，并补充 Xcode 27 `AppIntentsTesting` 自动化测试。
+- [x] **5.1 使用 Xcode 27.3 + macOS 27.3 / iPadOS 27.3 SDK 全量编译回归**：新增 `project.yml`（XcodeGen）生成多平台 `Fountype.xcodeproj`（含 `AppIcon.appiconset`、`PrivacyInfo.xcprivacy`、双端 Entitlements、Folder Reference MIT 词库），在 Xcode 27.3 下实测 **macOS 27.3** 与 **iPadOS 27.3 真机（`iphoneos` Release）** 全部编译并通过 `AppIntentsSSUTraining` 与 `validationUtility` 校验；补齐 Guided 模式家长数学验证闸门。
+- [ ] **5.2 Icon Composer 多层 Liquid Glass 图标**（可选增强）：重做墨玉绿键帽多层图标，支持浅色/深色/着色/玻璃折射预览。
+- [ ] **5.3 WidgetKit 桌面小组件 & `AppIntentsTesting`**（可选增强）：桌面展示今日待复习词数/连击，并补充 Xcode 27 `AppIntentsTesting` 自动化测试。

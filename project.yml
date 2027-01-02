@@ -1,0 +1,62 @@
+name: Fountype
+options:
+  bundleIdPrefix: me.datashowme
+  deploymentTarget:
+    macOS: "14.0"
+    iOS: "17.0"
+  xcodeVersion: "16.0"
+  createIntermediateGroups: true
+
+settings:
+  base:
+    SWIFT_VERSION: "5.10"
+    MARKETING_VERSION: "1.3.0"
+    CURRENT_PROJECT_VERSION: "1"
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+    DEVELOPMENT_TEAM: ""
+    CODE_SIGN_STYLE: Automatic
+
+targets:
+  Fountype:
+    type: application
+    supportedDestinations: [macOS, iOS]
+    sources:
+      - path: Sources/Fountype
+      - path: Resources/Assets.xcassets
+      - path: Resources/PrivacyInfo.xcprivacy
+      - path: Resources/dicts
+        type: folder
+    settings:
+      base:
+        PRODUCT_NAME: Fountype
+        PRODUCT_BUNDLE_IDENTIFIER: me.datashowme.fountype
+        INFOPLIST_FILE: Config/Info.plist
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        TARGETED_DEVICE_FAMILY: "2"
+        SUPPORTS_MACCATALYST: NO
+        SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD: NO
+        SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD: NO
+        ENABLE_HARDENED_RUNTIME: YES
+        "CODE_SIGN_ENTITLEMENTS[sdk=macosx*]": Config/Fountype-AppStore.entitlements
+        "CODE_SIGN_ENTITLEMENTS[sdk=iphoneos*]": Config/Fountype-iOS.entitlements
+        "CODE_SIGN_ENTITLEMENTS[sdk=iphonesimulator*]": Config/Fountype-iOS.entitlements
+        LD_RUNPATH_SEARCH_PATHS:
+          - "$(inherited)"
+          - "@executable_path/Frameworks"
+          - "@executable_path/../Frameworks"
+    scheme:
+      testTargets:
+        - FountypeTests
+
+  FountypeTests:
+    type: bundle.unit-test
+    supportedDestinations: [macOS]
+    sources:
+      - path: Tests/FountypeTests
+    dependencies:
+      - target: Fountype
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: me.datashowme.fountype.tests
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/Fountype.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Fountype"
+        BUNDLE_LOADER: "$(TEST_HOST)"

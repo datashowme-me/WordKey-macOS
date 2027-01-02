@@ -8,6 +8,11 @@ struct SettingsView: View {
 
     @State private var testingByok = false
     @State private var byokTestFeedback: (ok: Bool, text: String)? = nil
+    @State private var showParentalGate = false
+    @State private var gateA = 7
+    @State private var gateB = 8
+    @State private var gateAnswer = ""
+    @State private var gateError = ""
 
     var body: some View {
         @Bindable var bindableStore = store
@@ -132,7 +137,20 @@ struct SettingsView: View {
                 }
 
                 if store.isGuidedProfile {
-                    Toggle("家长许可：允许引导学习（学生模式）使用外部 BYOK 模型", isOn: $bindableStore.settings.allowExternalAIInGuidedMode)
+                    Toggle("家长许可：允许引导学习（学生模式）使用外部 BYOK 模型", isOn: Binding(
+                        get: { store.settings.allowExternalAIInGuidedMode },
+                        set: { next in
+                            if next && !store.settings.allowExternalAIInGuidedMode {
+                                gateA = Int.random(in: 6...9)
+                                gateB = Int.random(in: 7...9)
+                                gateAnswer = ""
+                                gateError = ""
+                                showParentalGate = true
+                            } else {
+                                store.settings.allowExternalAIInGuidedMode = false
+                            }
+                        }
+                    ))
                 }
 
                 if !store.isGuidedProfile || store.settings.allowExternalAIInGuidedMode {
@@ -238,6 +256,19 @@ struct SettingsView: View {
         #if os(macOS)
         .frame(width: 580, height: 600)
         #endif
+        .alert("家长验证 · Parental Gate", isPresented: $showParentalGate) {
+            TextField("请输入计算结果", text: $gateAnswer)
+            Button("取消", role: .cancel) {}
+            Button("确认解锁") {
+                if Int(gateAnswer.trimmingCharacters(in: .whitespaces)) == gateA * gateB {
+                    store.settings.allowExternalAIInGuidedMode = true
+                } else {
+                    store.showToast("家长验证未通过，保持儿童隐私保护开启")
+                }
+            }
+        } message: {
+            Text("开启引导模式外部 AI 连接前，请由家长计算：\(gateA) × \(gateB) = ?")
+        }
     }
 
     private func runByokTest() {
