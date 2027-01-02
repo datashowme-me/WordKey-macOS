@@ -98,7 +98,7 @@ struct CommandPaletteOverlay: View {
             PaletteAction(
                 id: "open-backup",
                 title: "数据备份与恢复",
-                subtitle: "导出/导入 WordKey JSON 备份文件",
+                subtitle: "导出/导入 Fountype / WordKey JSON 备份文件",
                 icon: "externaldrive.badge.timemachine",
                 shortcut: "⌘B",
                 keywords: "backup restore json 备份 恢复"
@@ -248,7 +248,7 @@ struct CommandPaletteOverlay: View {
                     Text("↵ 执行命令")
                     Text("Esc 关闭")
                     Spacer()
-                    Text("WordKey Command Palette")
+                    Text("Fountype · 思涌 Command Palette")
                 }
                 .font(.system(size: 11, design: .monospaced))
                 .foregroundStyle(Color.white.opacity(0.45))

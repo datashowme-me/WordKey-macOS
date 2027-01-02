@@ -163,7 +163,7 @@ struct A4WorksheetSheet: View {
         return VStack(alignment: .leading, spacing: 14) {
             VStack(alignment: .leading, spacing: 6) {
                 HStack(alignment: .firstTextBaseline) {
-                    Text("WORDKEY 词汇默写单 · \(store.deckTitle)")
+                    Text("FOUNTYPE 思涌 · 词汇默写单 · \(store.deckTitle)")
                         .font(.system(size: fontSizePt + 5, weight: .bold))
                         .foregroundStyle(Color.black)
                     Spacer()

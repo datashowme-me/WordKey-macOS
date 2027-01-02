@@ -12,7 +12,7 @@ struct SettingsView: View {
         VStack(spacing: 0) {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("WordKey 偏好设置")
+                    Text("Fountype · 思涌 偏好设置")
                         .font(.system(size: 16, weight: .bold))
                     Text("所有设置与学习数据均保存在本地 Mac，无需账号登录")
                         .font(.system(size: 12))

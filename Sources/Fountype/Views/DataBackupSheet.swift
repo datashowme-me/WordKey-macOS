@@ -16,7 +16,7 @@ struct DataBackupSheet: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("本地数据备份与迁移")
                         .font(.system(size: 16, weight: .bold))
-                    Text("导出为 JSON 文件（自动剔除 API Key），支持与 WordKey 网页版/跨设备互导")
+                    Text("导出为 JSON 文件（自动剔除 API Key），兼容 Fountype 与 WordKey 网页版备份互导")
                         .font(.system(size: 12))
                         .foregroundStyle(.secondary)
                 }
@@ -123,22 +123,22 @@ struct DataBackupSheet: View {
             store.showToast("备份序列化失败")
             return
         }
-        let filename = "wordkey-backup-\(RetentionEngine.localDateKey()).json"
-        if PersistenceStore.saveTextWithPanel(content: json, defaultName: filename, allowedContentTypes: [.json], title: "保存 WordKey 备份") != nil {
+        let filename = "fountype-backup-\(RetentionEngine.localDateKey()).json"
+        if PersistenceStore.saveTextWithPanel(content: json, defaultName: filename, allowedContentTypes: [.json], title: "保存 Fountype 备份") != nil {
             store.showToast("已成功导出备份文件 \(filename)")
         }
     }
 
     private func chooseBackupFile() {
-        guard let url = PersistenceStore.openFileWithPanel(allowedContentTypes: [.json], title: "选择 WordKey JSON 备份文件") else {
+        guard let url = PersistenceStore.openFileWithPanel(allowedContentTypes: [.json], title: "选择 Fountype / WordKey JSON 备份文件") else {
             return
         }
         selectedFileName = url.lastPathComponent
         do {
             let data = try Data(contentsOf: url)
             let decoded = try JSONDecoder().decode(WordKeyBackupFile.self, from: data)
-            guard decoded.app == "wordkey" else {
-                parseError = "该 JSON 文件不是有效的 WordKey 备份格式。"
+            guard decoded.app == "fountype" || decoded.app == "wordkey" else {
+                parseError = "该 JSON 文件不是有效的 Fountype / WordKey 备份格式。"
                 parsedBackup = nil
                 return
             }

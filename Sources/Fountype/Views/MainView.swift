@@ -104,7 +104,7 @@ struct MainView: View {
                 .shadow(color: Color.black.opacity(0.14), radius: 2, y: 1)
 
                 VStack(alignment: .leading, spacing: 1) {
-                    Text("WordKey 词键")
+                    Text("Fountype 思涌")
                         .font(.system(size: 14, weight: .bold))
                     Text(store.isGuidedProfile ? "引导学习 · 学生模式" : "专注盲打 · 极简模式")
                         .font(.system(size: 10.5, weight: .medium))
@@ -224,7 +224,7 @@ struct MainView: View {
                             .foregroundStyle(WKTheme.amber)
                     }
                     VStack(alignment: .leading, spacing: 1) {
-                        Text(store.learnerProfile.studentName.isEmpty ? "WordKey 学员" : store.learnerProfile.studentName)
+                        Text(store.learnerProfile.studentName.isEmpty ? "Fountype 学员" : store.learnerProfile.studentName)
                             .font(.system(size: 12.5, weight: .semibold))
                             .lineLimit(1)
                         let level = max(1, store.totalPracticed / 25 + 1)

@@ -135,7 +135,7 @@ struct MenuBarBurstView: View {
                 }
                 .buttonStyle(.plain)
                 .foregroundStyle(WKTheme.muted(scheme))
-                .help("退出 WordKey")
+                .help("退出 Fountype 思涌")
             }
         }
         .padding(16)

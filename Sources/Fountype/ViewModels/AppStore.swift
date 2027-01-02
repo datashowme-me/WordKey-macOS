@@ -30,7 +30,7 @@ final class AppStore: ObservableObject {
     }
 
     @Published var words: [WordItem] = OfficialCatalog.starterWords
-    @Published var deckTitle: String = "WordKey 精选核心词表"
+    @Published var deckTitle: String = "Fountype 精选核心词表"
     @Published var activeDictId: String = "starter"
     @Published var loadingDictId: String? = nil
     @Published var globalIndex: Int = 0
@@ -422,7 +422,7 @@ final class AppStore: ObservableObject {
     func loadDictionary(dictId: String, switchToPractice: Bool = true, silent: Bool = false) async {
         if dictId == "starter" {
             words = OfficialCatalog.starterWords
-            deckTitle = "WordKey 精选核心词表"
+            deckTitle = "Fountype 精选核心词表"
             activeDictId = "starter"
             globalIndex = 0
             isNotebookDrill = false

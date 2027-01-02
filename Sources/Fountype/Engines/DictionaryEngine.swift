@@ -132,7 +132,7 @@ final class DictionaryEngine {
 
     private func loadOfficialDictionarySync(dictId: String) throws -> (meta: DictionaryMeta, words: [WordItem]) {
         guard let meta = OfficialCatalog.dictionaries.first(where: { $0.id == dictId }) else {
-            throw NSError(domain: "WordKey", code: 404, userInfo: [NSLocalizedDescriptionKey: "未找到词库配置: \(dictId)"])
+            throw NSError(domain: "Fountype", code: 404, userInfo: [NSLocalizedDescriptionKey: "未找到词库配置: \(dictId)"])
         }
 
         lock.lock()
@@ -143,7 +143,7 @@ final class DictionaryEngine {
         lock.unlock()
 
         guard let url = Self.locateResource(subdirectory: "dicts", filename: meta.filename) else {
-            throw NSError(domain: "WordKey", code: 404, userInfo: [NSLocalizedDescriptionKey: "找不到词库文件: \(meta.filename)"])
+            throw NSError(domain: "Fountype", code: 404, userInfo: [NSLocalizedDescriptionKey: "找不到词库文件: \(meta.filename)"])
         }
 
         let data = try Data(contentsOf: url)
@@ -343,7 +343,7 @@ final class DictionaryEngine {
     ) async throws -> (meaning: String, contextNote: String) {
         let apiKey = config.apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
         guard config.enabled, !apiKey.isEmpty else {
-            throw NSError(domain: "WordKey", code: 400, userInfo: [NSLocalizedDescriptionKey: "请先在偏好设置中启用并填写你的 API Key（仅保存在本地）。"])
+            throw NSError(domain: "Fountype", code: 400, userInfo: [NSLocalizedDescriptionKey: "请先在偏好设置中启用并填写你的 API Key（仅保存在本地）。"])
         }
 
         let prompt = "Explain the English word \"\(word)\" in Simplified Chinese based on this context sentence: \"\(sentence.isEmpty ? word : sentence)\". Return ONLY valid JSON: {\"meaning\":\"简洁中文释义(15字内)\",\"contextNote\":\"结合原句的语境用法说明(35字内)\"}"
@@ -358,7 +358,7 @@ final class DictionaryEngine {
             let modelName = (config.provider == .gemini && !config.model.isEmpty ? config.model : "gemini-2.5-flash")
                 .replacingOccurrences(of: "^models/", with: "", options: .regularExpression)
             guard let url = URL(string: "\(baseRoot)/models/\(modelName):generateContent?key=\(apiKey)") else {
-                throw NSError(domain: "WordKey", code: 400, userInfo: [NSLocalizedDescriptionKey: "Gemini 接口地址无效"])
+                throw NSError(domain: "Fountype", code: 400, userInfo: [NSLocalizedDescriptionKey: "Gemini 接口地址无效"])
             }
             var req = URLRequest(url: url)
             req.httpMethod = "POST"
@@ -372,7 +372,7 @@ final class DictionaryEngine {
 
             let (data, response) = try await URLSession.shared.data(for: req)
             if let http = response as? HTTPURLResponse, !(200...299).contains(http.statusCode) {
-                throw NSError(domain: "WordKey", code: http.statusCode, userInfo: [NSLocalizedDescriptionKey: "Gemini 请求失败 (HTTP \(http.statusCode))"])
+                throw NSError(domain: "Fountype", code: http.statusCode, userInfo: [NSLocalizedDescriptionKey: "Gemini 请求失败 (HTTP \(http.statusCode))"])
             }
             let json = try JSONSerialization.jsonObject(with: data) as? [String: Any]
             let candidates = json?["candidates"] as? [[String: Any]]
@@ -390,7 +390,7 @@ final class DictionaryEngine {
             endpointStr += endpointStr.lowercased().hasSuffix("/v1") ? "/chat/completions" : "/v1/chat/completions"
         }
         guard let url = URL(string: endpointStr) else {
-            throw NSError(domain: "WordKey", code: 400, userInfo: [NSLocalizedDescriptionKey: "API Base URL 无效"])
+            throw NSError(domain: "Fountype", code: 400, userInfo: [NSLocalizedDescriptionKey: "API Base URL 无效"])
         }
 
         var req = URLRequest(url: url)
@@ -411,7 +411,7 @@ final class DictionaryEngine {
 
         let (data, response) = try await URLSession.shared.data(for: req)
         if let http = response as? HTTPURLResponse, !(200...299).contains(http.statusCode) {
-            throw NSError(domain: "WordKey", code: http.statusCode, userInfo: [NSLocalizedDescriptionKey: "API 请求失败 (HTTP \(http.statusCode))"])
+            throw NSError(domain: "Fountype", code: http.statusCode, userInfo: [NSLocalizedDescriptionKey: "API 请求失败 (HTTP \(http.statusCode))"])
         }
         let json = try JSONSerialization.jsonObject(with: data) as? [String: Any]
         let choices = json?["choices"] as? [[String: Any]]

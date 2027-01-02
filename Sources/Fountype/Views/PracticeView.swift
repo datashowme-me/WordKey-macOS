@@ -95,7 +95,7 @@ struct PracticeView: View {
 
             // Deck & Group Status Pill
             Menu {
-                Button("WordKey 精选核心词表 (12 词)") {
+                Button("Fountype 精选核心词表 (12 词)") {
                     Task { await store.loadDictionary(dictId: "starter") }
                 }
                 Divider()

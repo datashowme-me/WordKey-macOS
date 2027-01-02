@@ -320,7 +320,7 @@ enum MasteryEngine {
             let phonetic = item.phoneticAmE.isEmpty ? item.phoneticBrE : item.phoneticAmE
             let meaning = [item.pos, item.meaning].filter { !$0.isEmpty }.joined(separator: " ")
             let example = item.sentence
-            let tags = (["wordkey"] + item.tags).map { $0.replacingOccurrences(of: " ", with: "_") }.joined(separator: " ")
+            let tags = (["fountype"] + item.tags).map { $0.replacingOccurrences(of: " ", with: "_") }.joined(separator: " ")
             lines.append([clean(item.word), clean(phonetic), clean(meaning), clean(example), clean(tags)].joined(separator: "\t"))
         }
         return lines.joined(separator: "\n")

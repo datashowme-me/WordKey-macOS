@@ -242,10 +242,10 @@ struct ReportView: View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("WORDKEY · 每日拼写战报")
+                    Text("FOUNTYPE 思涌 · 每日拼写战报")
                         .font(.system(size: 10.5, weight: .bold, design: .monospaced))
                         .foregroundStyle(Color(red: 0.45, green: 0.90, blue: 0.78))
-                    Text(store.learnerProfile.studentName.isEmpty ? "WordKey 学习者" : store.learnerProfile.studentName)
+                    Text(store.learnerProfile.studentName.isEmpty ? "Fountype 学习者" : store.learnerProfile.studentName)
                         .font(.system(size: 20, weight: .bold))
                         .foregroundStyle(.white)
                 }
@@ -355,7 +355,7 @@ struct ReportView: View {
             store.showToast("生成战报图片失败")
             return
         }
-        let filename = "wordkey-report-\(RetentionEngine.localDateKey()).png"
+        let filename = "fountype-report-\(RetentionEngine.localDateKey()).png"
         if PersistenceStore.saveDataWithPanel(data: png, defaultName: filename, allowedContentTypes: [.png], title: "保存学习战报卡片") != nil {
             store.showToast("战报卡片已保存为 PNG 图片")
         }

@@ -155,7 +155,7 @@ enum OfficialCatalog {
     ]
 
     static let defaultBadges: [BadgeItem] = [
-        BadgeItem(id: "first_word", name: "首次拼写", desc: "在 WordKey 完成第一个英文单词的准确拼写", symbol: "sparkles", unlocked: false),
+        BadgeItem(id: "first_word", name: "首次拼写", desc: "在 Fountype 思涌完成第一个英文单词的准确拼写", symbol: "sparkles", unlocked: false),
         BadgeItem(id: "combo_10", name: "十连节奏", desc: "单次练习达成 10 连击无错拼写", symbol: "flame.fill", unlocked: false),
         BadgeItem(id: "speed_45", name: "极速敲击", desc: "实时打字速度突破 45 WPM", symbol: "bolt.fill", unlocked: false),
         BadgeItem(id: "web_extract", name: "文章捕手", desc: "通过文章提词器提取并练习英文生词", symbol: "doc.text.magnifyingglass", unlocked: false),
@@ -176,7 +176,7 @@ enum OfficialCatalog {
             meaning: "有弹性的；具备恢复力的；稳健的",
             sentence: "Teams build resilient software tools to eliminate repetitive friction.",
             sentenceTranslation: "团队打造稳健的软件工具以消除重复摩擦。",
-            sourceTitle: "WordKey 精选核心词表",
+            sourceTitle: "Fountype 精选核心词表",
             difficulty: "hard"
         ),
         WordItem(
@@ -189,7 +189,7 @@ enum OfficialCatalog {
             meaning: "架构；体系结构",
             sentence: "Clean native architecture balances user privacy and responsive feedback.",
             sentenceTranslation: "清晰的原生架构兼顾了用户隐私与流畅响应。",
-            sourceTitle: "WordKey 精选核心词表",
+            sourceTitle: "Fountype 精选核心词表",
             difficulty: "hard"
         ),
         WordItem(
@@ -202,7 +202,7 @@ enum OfficialCatalog {
             meaning: "确定性的；可预测的",
             sentence: "Deterministic tokenization filters ubiquitous stop words in exact reading order.",
             sentenceTranslation: "确定性的分词逻辑会按精确阅读顺序过滤常见停用词。",
-            sourceTitle: "WordKey 精选核心词表",
+            sourceTitle: "Fountype 精选核心词表",
             difficulty: "hard"
         ),
         WordItem(
@@ -215,7 +215,7 @@ enum OfficialCatalog {
             meaning: "无缝的；流畅衔接的",
             sentence: "Native macOS shortcuts enable seamless daily vocabulary workflows.",
             sentenceTranslation: "原生 macOS 快捷键让每日背词流程无缝衔接。",
-            sourceTitle: "WordKey 精选核心词表",
+            sourceTitle: "Fountype 精选核心词表",
             difficulty: "medium"
         ),
         WordItem(
@@ -228,7 +228,7 @@ enum OfficialCatalog {
             meaning: "充分利用；借助",
             sentence: "Learners leverage spaced repetition to consolidate long-term memory.",
             sentenceTranslation: "学习者借助间隔重复来巩固长期记忆。",
-            sourceTitle: "WordKey 精选核心词表",
+            sourceTitle: "Fountype 精选核心词表",
             difficulty: "medium"
         ),
         WordItem(
@@ -241,7 +241,7 @@ enum OfficialCatalog {
             meaning: "拼字法；正确拼写",
             sentence: "Active typing compels the brain to encode precise orthography.",
             sentenceTranslation: "主动打字迫使大脑对精确的拼写结构进行编码。",
-            sourceTitle: "WordKey 精选核心词表",
+            sourceTitle: "Fountype 精选核心词表",
             difficulty: "hard"
         ),
         WordItem(
@@ -254,7 +254,7 @@ enum OfficialCatalog {
             meaning: "动觉的；肌肉运动感觉的",
             sentence: "Touch-typing engages auditory, visual, and kinesthetic pathways together.",
             sentenceTranslation: "盲打练习能够同时调动听觉、视觉和肌肉动觉通路。",
-            sourceTitle: "WordKey 精选核心词表",
+            sourceTitle: "Fountype 精选核心词表",
             difficulty: "hard"
         ),
         WordItem(
@@ -267,7 +267,7 @@ enum OfficialCatalog {
             meaning: "巩固；强化",
             sentence: "Delayed recall after seven days measures true memory consolidation.",
             sentenceTranslation: "七天后的延迟回忆才能衡量真正的记忆巩固程度。",
-            sourceTitle: "WordKey 精选核心词表",
+            sourceTitle: "Fountype 精选核心词表",
             difficulty: "hard"
         ),
         WordItem(
@@ -280,7 +280,7 @@ enum OfficialCatalog {
             meaning: "自主权；主权",
             sentence: "Local storage preserves complete sovereignty over your personal study records.",
             sentenceTranslation: "本地存储让你对个人学习记录拥有完全的自主权。",
-            sourceTitle: "WordKey 精选核心词表",
+            sourceTitle: "Fountype 精选核心词表",
             difficulty: "hard"
         ),
         WordItem(
@@ -293,7 +293,7 @@ enum OfficialCatalog {
             meaning: "触觉的；有手感的",
             sentence: "Authentic mechanical switch audio brings tactile satisfaction to every keystroke.",
             sentenceTranslation: "真实的机械轴音效为每一次敲击带来充满手感的反馈。",
-            sourceTitle: "WordKey 精选核心词表",
+            sourceTitle: "Fountype 精选核心词表",
             difficulty: "medium"
         ),
         WordItem(
@@ -306,7 +306,7 @@ enum OfficialCatalog {
             meaning: "提取；主动回忆；检索",
             sentence: "Active retrieval outperforms passive highlighting for durable vocabulary retention.",
             sentenceTranslation: "在持久词汇留存方面，主动提取远胜于被动划线。",
-            sourceTitle: "WordKey 精选核心词表",
+            sourceTitle: "Fountype 精选核心词表",
             difficulty: "hard"
         ),
         WordItem(
@@ -319,7 +319,7 @@ enum OfficialCatalog {
             meaning: "无处不在的；极为常见的",
             sentence: "The extractor filters out ubiquitous stop words so you focus on valuable terms.",
             sentenceTranslation: "提词器会过滤无处不在的停用词，让你聚焦高价值词汇。",
-            sourceTitle: "WordKey 精选核心词表",
+            sourceTitle: "Fountype 精选核心词表",
             difficulty: "hard"
         ),
     ]

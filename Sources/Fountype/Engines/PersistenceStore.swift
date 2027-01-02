@@ -20,17 +20,20 @@ final class PersistenceStore {
 
     let appSupportDirectory: URL
     private let stateFileURL: URL
+    private let legacyStateFileURL: URL
 
     init() {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
             ?? URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Library/Application Support")
-        self.appSupportDirectory = base.appendingPathComponent("WordKey", isDirectory: true)
+        self.appSupportDirectory = base.appendingPathComponent("Fountype", isDirectory: true)
         self.stateFileURL = appSupportDirectory.appendingPathComponent("state.json")
+        self.legacyStateFileURL = base.appendingPathComponent("WordKey/state.json")
         try? FileManager.default.createDirectory(at: appSupportDirectory, withIntermediateDirectories: true)
     }
 
     func load() -> PersistedState {
-        guard let data = try? Data(contentsOf: stateFileURL),
+        let sourceURL = FileManager.default.fileExists(atPath: stateFileURL.path) ? stateFileURL : legacyStateFileURL
+        guard let data = try? Data(contentsOf: sourceURL),
               var decoded = try? JSONDecoder().decode(PersistedState.self, from: data) else {
             return PersistedState()
         }

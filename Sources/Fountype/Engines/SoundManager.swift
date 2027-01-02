@@ -14,7 +14,7 @@ final class SoundManager: NSObject, AVAudioPlayerDelegate, AVSpeechSynthesizerDe
     private var engineReady = false
 
     private var pcmBuffers: [String: AVAudioPCMBuffer] = [:]
-    private let decodeQueue = DispatchQueue(label: "com.wordkey.sound.decode", qos: .userInitiated)
+    private let decodeQueue = DispatchQueue(label: "me.datashowme.fountype.sound.decode", qos: .userInitiated)
 
     private var voicePlayer: AVAudioPlayer?
     private let synthesizer = AVSpeechSynthesizer()
@@ -46,7 +46,7 @@ final class SoundManager: NSObject, AVAudioPlayerDelegate, AVSpeechSynthesizerDe
     override init() {
         let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first
             ?? URL(fileURLWithPath: NSTemporaryDirectory())
-        self.audioCacheDir = caches.appendingPathComponent("WordKey/audio", isDirectory: true)
+        self.audioCacheDir = caches.appendingPathComponent("Fountype/audio", isDirectory: true)
         super.init()
         try? FileManager.default.createDirectory(at: audioCacheDir, withIntermediateDirectories: true)
         synthesizer.delegate = self

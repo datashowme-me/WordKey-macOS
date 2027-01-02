@@ -523,7 +523,7 @@ struct LibraryView: View {
     private func exportAnki() {
         guard !store.notebook.isEmpty else { store.showToast("生词本为空"); return }
         let tsv = MasteryEngine.buildAnkiTSV(notebook: store.notebook)
-        let name = "wordkey-anki-\(RetentionEngine.localDateKey()).tsv"
+        let name = "fountype-anki-\(RetentionEngine.localDateKey()).tsv"
         if PersistenceStore.saveTextWithPanel(content: tsv, defaultName: name, allowedContentTypes: [.tabSeparatedText, .plainText], title: "导出 Anki 卡片 (.tsv)") != nil {
             store.showToast("已导出 Anki TSV（共 \(store.notebook.count) 词）")
         }
@@ -532,7 +532,7 @@ struct LibraryView: View {
     private func exportCSV() {
         guard !store.notebook.isEmpty else { store.showToast("生词本为空"); return }
         let csv = MasteryEngine.buildCSV(notebook: store.notebook)
-        let name = "wordkey-notebook-\(RetentionEngine.localDateKey()).csv"
+        let name = "fountype-notebook-\(RetentionEngine.localDateKey()).csv"
         if PersistenceStore.saveTextWithPanel(content: csv, defaultName: name, allowedContentTypes: [.commaSeparatedText, .plainText], title: "导出词汇表 (.csv)") != nil {
             store.showToast("已导出 CSV 词汇表（共 \(store.notebook.count) 词）")
         }

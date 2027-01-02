@@ -2,17 +2,17 @@
 import PackageDescription
 
 let package = Package(
-    name: "WordKeyMac",
+    name: "Fountype",
     platforms: [
         .macOS(.v14)
     ],
     products: [
-        .executable(name: "WordKey", targets: ["WordKeyMac"])
+        .executable(name: "Fountype", targets: ["Fountype"])
     ],
     targets: [
         .executableTarget(
-            name: "WordKeyMac",
-            path: "Sources/WordKeyMac"
+            name: "Fountype",
+            path: "Sources/Fountype"
         )
     ]
 )

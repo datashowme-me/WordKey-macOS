@@ -22,12 +22,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 }
 
 @main
-struct WordKeyMacApp: App {
+struct FountypeApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @StateObject private var store = AppStore()
 
     var body: some Scene {
-        WindowGroup("WordKey 词键") {
+        WindowGroup("Fountype · 思涌") {
             MainView()
                 .environmentObject(store)
                 .frame(minWidth: 1040, minHeight: 680)

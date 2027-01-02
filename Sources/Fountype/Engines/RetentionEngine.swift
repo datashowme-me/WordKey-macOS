@@ -133,7 +133,7 @@ enum RetentionEngine {
             sanitized.settings = s
         }
         let iso = ISO8601DateFormatter().string(from: Date())
-        return WordKeyBackupFile(app: "wordkey", schemaVersion: 3, exportedAt: iso, payload: sanitized)
+        return WordKeyBackupFile(app: "fountype", schemaVersion: 3, exportedAt: iso, payload: sanitized)
     }
 
     static func mergeBackup(current: WordKeyBackupPayload, incoming: WordKeyBackupPayload) -> WordKeyBackupPayload {
