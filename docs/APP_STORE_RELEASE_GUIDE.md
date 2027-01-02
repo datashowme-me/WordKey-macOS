@@ -114,6 +114,7 @@ App Store 之外的第二条分发通道（下载量不受沙盒限制、可覆�
 - [x] App Review 联系方式与审核备注（iOS 与 macOS 两个版本页各自填写）
 - [x] **已提交审核：2027-01-02，iOS 1.0 与 macOS 1.0 均处于 Waiting for Review**
 
+> 团队权限：`zs672087110@gmail.com`（Account Holder / Admin，Apple ID 邮箱收审核通知）；`datashowme@gmail.com` 已升级为 **App Manager + Create Apps** 且 **All Apps** 访问权限（2027-01-02）。
 > 发布方式已设为「手动发布（Manually release this version）」：审核通过后需在 App Store Connect → 该 App → 点「Release this version」才会正式上架。
 > 审核结果会发到 Apple ID 邮箱；可在 App Store Connect → App Review 页查看进度。
 - [x] 隐私政策 / 支持 URL 已公网可访问（GitHub Pages main//docs，已上线）
