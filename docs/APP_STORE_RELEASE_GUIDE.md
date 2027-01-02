@@ -106,8 +106,16 @@ App Store 之外的第二条分发通道（下载量不受沙盒限制、可覆�
 - [x] App 图标 1024×1024 无 alpha
 - [x] 隐私清单随包、`NSPrivacyCollectedDataTypes = []`
 - [x] 出口合规 `ITSAppUsesNonExemptEncryption = false`
-- [ ] App Store Connect 记录已创建（**当前缺失，已实测上传被 Apple 拒绝**）
-- [ ] 文案 + 截图已填、构建已上传
+- [x] App Store Connect 记录已创建：App ID `6855380862`（多平台 iOS + macOS，名称 Fountype 思涌，SKU fountype-v1）
+- [x] 文案 + 截图已填、构建已上传并选中（1.0.0 / Build 1，iOS 与 macOS）
+- [x] App 隐私问卷「Data not collected」已发布；隐私政策 URL 已填
+- [x] 年龄分级 4+、内容权利声明、主/次分类（教育 / 效率）
+- [x] 定价 Free（175 国 $0.00）、销售范围 174 国（已取消中国大陆）
+- [x] App Review 联系方式与审核备注（iOS 与 macOS 两个版本页各自填写）
+- [x] **已提交审核：2027-01-02，iOS 1.0 与 macOS 1.0 均处于 Waiting for Review**
+
+> 发布方式已设为「手动发布（Manually release this version）」：审核通过后需在 App Store Connect → 该 App → 点「Release this version」才会正式上架。
+> 审核结果会发到 Apple ID 邮箱；可在 App Store Connect → App Review 页查看进度。
 - [x] 隐私政策 / 支持 URL 已公网可访问（GitHub Pages main//docs，已上线）
 - [ ] 审核备注已填写（BYOK 说明 + 无登录/无内购说明）
 - [ ] 版本号已按本次发布递增
