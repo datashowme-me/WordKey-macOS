@@ -3,8 +3,9 @@ import UniformTypeIdentifiers
 
 /// Concept Board Screen 07: LibraryView · Decks with Progress Bars & 6-Stage Dot Notebook
 struct LibraryView: View {
-    @EnvironmentObject private var store: AppStore
+    @Environment(AppStore.self) private var store
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.appearsActive) private var appearsActive
 
     @State private var selectedTab: LibraryTab = .decks
     @State private var selectedCategory: String = "全部"
@@ -482,15 +483,15 @@ struct LibraryView: View {
                     .buttonStyle(.plain)
                     .help("编辑标签")
 
-                    Button {
-                        store.removeNotebookWord(wordId: item.id)
-                    } label: {
-                        Image(systemName: "trash")
-                            .font(.system(size: 11))
-                            .foregroundStyle(WKTheme.muted(scheme))
-                    }
-                    .buttonStyle(.plain)
-                    .help("删除")
+                Button {
+                    store.removeNotebookWord(wordId: item.id)
+                } label: {
+                    Image(systemName: "trash")
+                        .font(.system(size: 11))
+                        .foregroundStyle(WKTheme.muted(scheme))
+                }
+                .buttonStyle(.plain)
+                .help("删除（支持 ⌘Z 或 Toast 撤销）")
                 }
                 .frame(width: 122, alignment: .trailing)
             }

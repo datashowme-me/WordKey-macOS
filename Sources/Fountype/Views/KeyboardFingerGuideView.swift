@@ -17,6 +17,7 @@ struct KeyboardFingerGuideView: View {
     var onKeyTap: ((Character) -> Void)? = nil
 
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.appearsActive) private var appearsActive
 
     private var targetKey: String {
         targetChar.map { String($0).lowercased() } ?? ""
@@ -69,7 +70,7 @@ struct KeyboardFingerGuideView: View {
         let isTarget = !targetKey.isEmpty && keyDef.key == targetKey
         let w: CGFloat = 46 * keyDef.widthMultiplier
         let h: CGFloat = keyDef.key == " " ? 30 : 38
-        let accent = hasErrorFlash ? WKTheme.crimson : WKTheme.accent(scheme)
+        let accent = hasErrorFlash ? WKTheme.crimson : WKTheme.accent(scheme, active: appearsActive)
 
         return ZStack {
             RoundedRectangle(cornerRadius: 7, style: .continuous)
@@ -223,8 +224,8 @@ struct KeyboardFingerGuideView: View {
         let isTarget = !targetKey.isEmpty && keyDef.key == targetKey
         let isHomeOrigin = guidance != nil && guidance?.homeKey == keyDef.key && guidance?.key != keyDef.key
         let fingerInfo = FingerMap.fingerInfo(for: keyDef.key)
-        let fingerColor = fingerInfo?.color ?? WKTheme.muted(scheme)
-        let pastelBg = fingerInfo.map { WKTheme.pastelZoneColor($0.finger, scheme: scheme) } ?? WKTheme.surface(scheme)
+        let fingerColor = appearsActive ? (fingerInfo?.color ?? WKTheme.muted(scheme)) : WKTheme.muted(scheme)
+        let pastelBg = fingerInfo.map { WKTheme.pastelZoneColor($0.finger, scheme: scheme, active: appearsActive) } ?? WKTheme.surface(scheme)
         let w: CGFloat = 50 * keyDef.widthMultiplier
         let h: CGFloat = keyDef.key == " " ? 34 : 42
 

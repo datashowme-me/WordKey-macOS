@@ -1,11 +1,18 @@
 import Foundation
 import SwiftUI
 import AppKit
+import Observation
 
 @MainActor
-final class AppStore: ObservableObject {
-    @Published var activeSection: AppSection = .practice
-    @Published var settings: AppSettings {
+@Observable
+final class AppStore {
+    var activeSection: AppSection = .practice {
+        didSet {
+            if oldValue != activeSection { persistState() }
+        }
+    }
+
+    var settings: AppSettings {
         didSet {
             if oldValue.wordOrder != settings.wordOrder {
                 if settings.wordOrder == .shuffle {
@@ -22,62 +29,67 @@ final class AppStore: ObservableObject {
         }
     }
 
-    @Published var practiceMode: PracticeMode = .copy {
+    var practiceMode: PracticeMode = .copy {
         didSet {
+            guard oldValue != practiceMode else { return }
             settings.dictationMode = practiceMode != .copy
             resetTypingForCurrentWord(autoSpeak: true)
+            persistState()
         }
     }
 
-    @Published var words: [WordItem] = OfficialCatalog.starterWords
-    @Published var deckTitle: String = "Fountype 精选核心词表"
-    @Published var activeDictId: String = "starter"
-    @Published var loadingDictId: String? = nil
-    @Published var globalIndex: Int = 0
-    @Published var shuffleSeed: UInt64 = UInt64(Date().timeIntervalSince1970)
-    @Published var isNotebookDrill: Bool = false
-    @Published var isReviewSession: Bool = false
+    var words: [WordItem] = OfficialCatalog.starterWords
+    var deckTitle: String = "Fountype 精选核心词表"
+    var activeDictId: String = "starter"
+    var loadingDictId: String? = nil
+    var globalIndex: Int = 0
+    var shuffleSeed: UInt64 = UInt64(Date().timeIntervalSince1970)
+    var isNotebookDrill: Bool = false
+    var isReviewSession: Bool = false
 
     // Typing state for current word
-    @Published var typedLength: Int = 0
-    @Published var hasErrorFlash: Bool = false
-    @Published var errorShakeToken: Int = 0
-    @Published var mistakesInWord: Int = 0
-    @Published var hintCount: Int = 0
-    @Published var revealedHintIdx: Int? = nil
-    @Published var peekMeaningInDictation: Bool = false
-    @Published var lastPressedKey: String? = nil
-    @Published var wordStartTime: Date = Date()
+    var typedLength: Int = 0
+    var hasErrorFlash: Bool = false
+    var errorShakeToken: Int = 0
+    var mistakesInWord: Int = 0
+    var hintCount: Int = 0
+    var revealedHintIdx: Int? = nil
+    var peekMeaningInDictation: Bool = false
+    var lastPressedKey: String? = nil
+    var wordStartTime: Date = Date()
 
     // Persisted collections
-    @Published var notebook: [NotebookWordItem] = []
-    @Published var reviewEvents: [ReviewEvent] = []
-    @Published var checkIns: [String: DailyCheckInRecord] = [:]
-    @Published var badges: [BadgeItem] = OfficialCatalog.defaultBadges
-    @Published var history: [TaskProgressPoint] = []
-    @Published var totalPracticed: Int = 0
-    @Published var learnerProfile: LearnerProfile = LearnerProfile()
-    @Published var dailyPlanDismissedDate: String = ""
+    var notebook: [NotebookWordItem] = []
+    var reviewEvents: [ReviewEvent] = []
+    var checkIns: [String: DailyCheckInRecord] = [:]
+    var badges: [BadgeItem] = OfficialCatalog.defaultBadges
+    var history: [TaskProgressPoint] = []
+    var totalPracticed: Int = 0
+    var learnerProfile: LearnerProfile = LearnerProfile()
+    var dailyPlanDismissedDate: String = ""
 
     // Session metrics
-    @Published var stats: TypingStats = TypingStats()
+    var stats: TypingStats = TypingStats()
 
-    // Modals & UI feedback
-    @Published var isSettingsPresented: Bool = false
-    @Published var isWorksheetPresented: Bool = false
-    @Published var isBackupPresented: Bool = false
-    @Published var isDailyPlanPresented: Bool = false
-    @Published var isOnboardingPresented: Bool = false
-    @Published var isCommandPalettePresented: Bool = false
-    @Published var toastMessage: String = ""
+    // Modals, non-blocking banners & interactive toast (with Undo support)
+    var isWorksheetPresented: Bool = false
+    var isBackupPresented: Bool = false
+    var isDailyPlanPresented: Bool = false
+    var isOnboardingPresented: Bool = false
+    var isCommandPalettePresented: Bool = false
+    var toastMessage: String = ""
+    var toastActionTitle: String? = nil
+    @ObservationIgnored var toastAction: (() -> Void)? = nil
+    @ObservationIgnored weak var undoManager: UndoManager? = nil
 
-    private var typingStarted = false
-    private var pendingClockSec = 0
-    private var clockTimer: Timer?
-    private var keyEventMonitor: Any?
-    private var toastWorkItem: DispatchWorkItem?
-    private var completeWorkItem: DispatchWorkItem?
-    private var errorFlashWorkItem: DispatchWorkItem?
+    @ObservationIgnored private var lastDeletedEntry: (item: NotebookWordItem, index: Int)? = nil
+    @ObservationIgnored private var typingStarted = false
+    @ObservationIgnored private var pendingClockSec = 0
+    @ObservationIgnored private var clockTimer: Timer?
+    @ObservationIgnored private var keyEventMonitor: Any?
+    @ObservationIgnored private var toastWorkItem: DispatchWorkItem?
+    @ObservationIgnored private var completeWorkItem: DispatchWorkItem?
+    @ObservationIgnored private var errorFlashWorkItem: DispatchWorkItem?
 
     init() {
         let loaded = PersistenceStore.shared.load()
@@ -90,7 +102,9 @@ final class AppStore: ObservableObject {
         self.totalPracticed = loaded.totalPracticed
         self.learnerProfile = loaded.learnerProfile
         self.dailyPlanDismissedDate = loaded.dailyPlanDismissedDate
-        self.practiceMode = loaded.settings.dictationMode ? .recall : .copy
+        self.activeSection = loaded.activeSection
+        self.practiceMode = loaded.practiceMode
+        self.globalIndex = loaded.globalIndex
 
         applyAppearance()
         DictionaryEngine.shared.warmOfflineIndex()
@@ -98,20 +112,20 @@ final class AppStore: ObservableObject {
             SoundManager.shared.preloadKeySoundProfile(loaded.settings.keySoundProfile)
         }
 
-        // Restore last chosen official dictionary if applicable
+        // Restore last chosen official dictionary & saved word position cleanly
+        let restoredIndex = loaded.globalIndex
         if loaded.activeDictId != "starter" {
             Task {
-                await self.loadDictionary(dictId: loaded.activeDictId, switchToPractice: false, silent: true)
+                await self.loadDictionary(dictId: loaded.activeDictId, switchToPractice: false, silent: true, preserveIndex: restoredIndex)
             }
         }
 
-        // Show 1-step Profile Picker on first launch; otherwise show daily plan if due words exist
+        // Non-blocking philosophy (WWDC26 P2-1): no forced modal onboarding wall on launch;
+        // only show daily review plan if due words exist and user hasn't dismissed it today.
         let todayKey = RetentionEngine.localDateKey()
-        if !loaded.settings.hasCompletedOnboarding {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
-                self.isOnboardingPresented = true
-            }
-        } else if loaded.dailyPlanDismissedDate != todayKey && !RetentionEngine.dueReviewQueue(from: loaded.notebook).isEmpty {
+        if loaded.settings.hasCompletedOnboarding,
+           loaded.dailyPlanDismissedDate != todayKey,
+           !RetentionEngine.dueReviewQueue(from: loaded.notebook).isEmpty {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
                 self.isDailyPlanPresented = true
             }
@@ -142,8 +156,11 @@ final class AppStore: ObservableObject {
         keyEventMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
             guard let self else { return event }
 
-            // Only intercept keystrokes in the main WordKey window (never in MenuBarExtra popover or sheets)
-            guard let win = event.window, win.canBecomeMain, win.attachedSheet == nil else {
+            // Only intercept keystrokes in the main Fountype window (never in Settings window, MenuBarExtra popover, or attached sheets)
+            guard let win = event.window,
+                  win.canBecomeMain,
+                  win.attachedSheet == nil,
+                  win.identifier?.rawValue != "com_apple_SwiftUI_Settings_window" else {
                 return event
             }
 
@@ -160,9 +177,13 @@ final class AppStore: ObservableObject {
                 return event
             }
 
-            // Let Cmd / Ctrl / Opt shortcuts pass through to macOS menus
             let mods = event.modifierFlags.intersection([.command, .control, .option])
             if !mods.isEmpty {
+                return event
+            }
+
+            // Allow Shift+Tab to pass through for full keyboard navigation accessibility
+            if event.keyCode == 48 && event.modifierFlags.contains(.shift) {
                 return event
             }
 
@@ -188,7 +209,6 @@ final class AppStore: ObservableObject {
                 break
             }
 
-            // Prefer ASCII charactersIgnoringModifiers; fall back to ANSI keyCode map so Chinese IME never blocks typing
             let allowed = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: " '-.,/"))
             if let raw = event.charactersIgnoringModifiers, raw.count == 1, let ch = raw.first,
                let scalar = ch.unicodeScalars.first, scalar.isASCII, allowed.contains(scalar) {
@@ -206,7 +226,11 @@ final class AppStore: ObservableObject {
     // MARK: - Computed Properties
 
     var isAnySheetOpen: Bool {
-        isSettingsPresented || isWorksheetPresented || isBackupPresented || isDailyPlanPresented || isOnboardingPresented || isCommandPalettePresented
+        isWorksheetPresented || isBackupPresented || isDailyPlanPresented || isOnboardingPresented || isCommandPalettePresented
+    }
+
+    var shouldShowProfileBanner: Bool {
+        !settings.hasCompletedOnboarding
     }
 
     var isGuidedProfile: Bool {
@@ -224,6 +248,11 @@ final class AppStore: ObservableObject {
         }
         persistState()
         showToast("已切换至「\(profile.title) · \(profile.subtitle)」")
+    }
+
+    func dismissProfileBanner() {
+        settings.hasCompletedOnboarding = true
+        persistState()
     }
 
     func cyclePracticeMode() {
@@ -383,19 +412,36 @@ final class AppStore: ObservableObject {
             totalPracticed: totalPracticed,
             learnerProfile: learnerProfile,
             dailyPlanDismissedDate: dailyPlanDismissedDate,
-            activeDictId: activeDictId
+            activeDictId: activeDictId,
+            activeSection: activeSection,
+            practiceMode: practiceMode,
+            globalIndex: safeGlobalIndex
         )
         PersistenceStore.shared.save(snapshot)
     }
 
-    func showToast(_ message: String) {
+    func showToast(_ message: String, actionTitle: String? = nil, action: (() -> Void)? = nil) {
         toastMessage = message
+        toastActionTitle = actionTitle
+        toastAction = action
         toastWorkItem?.cancel()
         let item = DispatchWorkItem { [weak self] in
             self?.toastMessage = ""
+            self?.toastActionTitle = nil
+            self?.toastAction = nil
         }
         toastWorkItem = item
-        DispatchQueue.main.asyncAfter(deadline: .now() + 3.2, execute: item)
+        let delay: TimeInterval = actionTitle != nil ? 5.0 : 3.2
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: item)
+    }
+
+    func invokeToastAction() {
+        let action = toastAction
+        toastMessage = ""
+        toastActionTitle = nil
+        toastAction = nil
+        toastWorkItem?.cancel()
+        action?()
     }
 
     // MARK: - Session Timer
@@ -419,12 +465,12 @@ final class AppStore: ObservableObject {
 
     // MARK: - Deck & Review Controls
 
-    func loadDictionary(dictId: String, switchToPractice: Bool = true, silent: Bool = false) async {
+    func loadDictionary(dictId: String, switchToPractice: Bool = true, silent: Bool = false, preserveIndex: Int? = nil) async {
         if dictId == "starter" {
             words = OfficialCatalog.starterWords
             deckTitle = "Fountype 精选核心词表"
             activeDictId = "starter"
-            globalIndex = 0
+            globalIndex = max(0, min(preserveIndex ?? 0, max(0, words.count - 1)))
             isNotebookDrill = false
             isReviewSession = false
             if switchToPractice { activeSection = .practice }
@@ -439,7 +485,7 @@ final class AppStore: ObservableObject {
             words = result.words
             deckTitle = result.meta.shortTitle
             activeDictId = result.meta.id
-            globalIndex = 0
+            globalIndex = max(0, min(preserveIndex ?? 0, max(0, result.words.count - 1)))
             isNotebookDrill = false
             isReviewSession = false
             loadingDictId = nil
@@ -564,17 +610,20 @@ final class AppStore: ObservableObject {
         let clamped = max(0, min(taskIdx, totalTasks - 1))
         globalIndex = min(clamped * taskSize, max(0, orderedWords.count - 1))
         resetTypingForCurrentWord(autoSpeak: true)
+        persistState()
     }
 
     func jumpToGlobalIndex(_ idx: Int) {
         globalIndex = max(0, min(idx, max(0, orderedWords.count - 1)))
         resetTypingForCurrentWord(autoSpeak: true)
+        persistState()
     }
 
     func skipCurrentWord() {
         let total = max(1, orderedWords.count)
         globalIndex = (safeGlobalIndex + 1) % total
         resetTypingForCurrentWord(autoSpeak: true)
+        persistState()
     }
 
     // MARK: - Typing Engine
@@ -787,7 +836,6 @@ final class AppStore: ObservableObject {
         ))
         if history.count > 60 { history = Array(history.suffix(60)) }
 
-        // Advance word / group
         let totalLen = max(1, orderedWords.count)
         let prevGlobal = safeGlobalIndex
         let curGroup = prevGlobal / taskSize
@@ -825,15 +873,13 @@ final class AppStore: ObservableObject {
         persistState()
     }
 
-    // MARK: - Notebook & Retention Management
+    // MARK: - Notebook & Retention Management (with Undo support)
 
     func toggleSaveNotebook(_ word: WordItem) {
         let key = word.word.lowercased()
         let lemma = MasteryEngine.normalizeLemma(key)
         if let idx = notebook.firstIndex(where: { $0.word.lowercased() == key || (lemma.count >= 3 && $0.lemma.lowercased() == lemma) }) {
-            let removed = notebook.remove(at: idx)
-            persistState()
-            showToast("已将「\(removed.word)」移出生词本")
+            removeNotebookWord(wordId: notebook[idx].id)
         } else {
             upsertNotebookWord(word, isFavorite: true)
             showToast("已收藏「\(word.word)」到生词本")
@@ -939,7 +985,6 @@ final class AppStore: ObservableObject {
         let nextStage = shouldAdvance ? min(RetentionEngine.maxStage, item.reviewStage + 1) : item.reviewStage
         let isNowMastered = item.isMastered || nextStage >= RetentionEngine.maxStage
         let masteredNow = !item.isMastered && isNowMastered
-
         let passedIndependently = mode.isIndependent && hintCount == 0
 
         item.correctStreak += 1
@@ -973,8 +1018,30 @@ final class AppStore: ObservableObject {
     }
 
     func removeNotebookWord(wordId: String) {
-        notebook.removeAll { $0.id == wordId }
+        guard let idx = notebook.firstIndex(where: { $0.id == wordId }) else { return }
+        let removed = notebook.remove(at: idx)
+        lastDeletedEntry = (removed, idx)
         persistState()
+
+        undoManager?.registerUndo(withTarget: self) { target in
+            Task { @MainActor in
+                target.restoreNotebookWord(removed, at: idx)
+            }
+        }
+        undoManager?.setActionName("删除生词「\(removed.word)」")
+
+        showToast("已将「\(removed.word)」移出生词本", actionTitle: "撤销") { [weak self] in
+            self?.restoreNotebookWord(removed, at: idx)
+        }
+    }
+
+    func restoreNotebookWord(_ item: NotebookWordItem, at index: Int) {
+        guard !notebook.contains(where: { $0.id == item.id }) else { return }
+        let safeIdx = max(0, min(index, notebook.count))
+        notebook.insert(item, at: safeIdx)
+        lastDeletedEntry = nil
+        persistState()
+        showToast("已恢复「\(item.word)」至生词本")
     }
 
     func updateWordTags(wordId: String, tags: [String]) {

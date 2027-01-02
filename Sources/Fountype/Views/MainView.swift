@@ -1,10 +1,51 @@
 import SwiftUI
+import AppKit
+
+/// Configures the host NSWindow for WWDC26 P0 lifecycle compliance:
+/// - Graceful quit even when a sheet is presented (`preventsApplicationTerminationWhenModal = false`)
+/// - Automatic window frame restoration (`setFrameAutosaveName`, `isRestorable = true`)
+/// - Full keyboard navigation loop (`autorecalculatesKeyViewLoop = true`)
+private struct WindowLifecycleBridge: NSViewRepresentable {
+    let autosaveName: String
+
+    func makeNSView(context: Context) -> NSView {
+        let view = NSView(frame: .zero)
+        DispatchQueue.main.async { [weak view] in
+            if let window = view?.window {
+                configure(window)
+            }
+        }
+        return view
+    }
+
+    func updateNSView(_ nsView: NSView, context: Context) {
+        if let window = nsView.window {
+            configure(window)
+        }
+    }
+
+    private func configure(_ window: NSWindow) {
+        window.isRestorable = true
+        window.autorecalculatesKeyViewLoop = true
+        window.preventsApplicationTerminationWhenModal = false
+        if window.frameAutosaveName != autosaveName {
+            window.setFrameAutosaveName(autosaveName)
+        }
+        // Also ensure any currently attached sheet allows graceful ⌘Q termination
+        window.attachedSheet?.preventsApplicationTerminationWhenModal = false
+    }
+}
 
 struct MainView: View {
-    @EnvironmentObject private var store: AppStore
+    @Environment(AppStore.self) private var store
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.appearsActive) private var appearsActive
+    @Environment(\.openSettings) private var openSettings
+    @Environment(\.undoManager) private var undoManager
 
     var body: some View {
+        @Bindable var bindableStore = store
+
         ZStack {
             NavigationSplitView {
                 sidebar
@@ -24,26 +65,68 @@ struct MainView: View {
                 .frame(minWidth: 780, maxWidth: .infinity, maxHeight: .infinity)
             }
             .navigationSplitViewStyle(.balanced)
+            .background(WindowLifecycleBridge(autosaveName: "FountypeMainWindow"))
+            .toolbar {
+                ToolbarItemGroup(placement: .primaryAction) {
+                    Button {
+                        store.startEbbinghausReview()
+                    } label: {
+                        Label(
+                            store.dueWords.isEmpty ? "艾宾浩斯复习" : "复习 (\(store.dueWords.count))",
+                            systemImage: "brain.head.profile"
+                        )
+                        .labelStyle(.titleAndIcon)
+                    }
+                    .help("开始今日艾宾浩斯复习 (⇧⌘R)")
+
+                    Button {
+                        store.isWorksheetPresented = true
+                    } label: {
+                        Label("A4 默写单", systemImage: "printer")
+                            .labelStyle(.titleAndIcon)
+                    }
+                    .help("打开 A4 默写单实时预览与打印 (⌘P)")
+
+                    Button {
+                        store.isCommandPalettePresented.toggle()
+                    } label: {
+                        Label("命令面板", systemImage: "command")
+                    }
+                    .help("打开全局命令面板 (⌘K)")
+                }
+            }
 
             // Concept Board Screen 05: Floating ⌘K Command Palette
             if store.isCommandPalettePresented {
                 CommandPaletteOverlay()
-                    .environmentObject(store)
                     .transition(.opacity)
                     .zIndex(90)
             }
 
-            // Bottom-right Toast Pill
+            // Bottom-right Interactive Toast Pill (with optional 1-click Undo action)
             if !store.toastMessage.isEmpty {
                 VStack {
                     Spacer()
                     HStack {
                         Spacer()
-                        HStack(spacing: 8) {
+                        HStack(spacing: 10) {
                             Image(systemName: "checkmark.circle.fill")
                                 .foregroundStyle(WKTheme.emeraldDark)
                             Text(store.toastMessage)
                                 .font(.system(size: 12.5, weight: .medium))
+
+                            if let actionTitle = store.toastActionTitle {
+                                Button(actionTitle) {
+                                    store.invokeToastAction()
+                                }
+                                .buttonStyle(.plain)
+                                .font(.system(size: 12, weight: .bold))
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 3)
+                                .background(WKTheme.emeraldDark.opacity(0.22))
+                                .foregroundStyle(WKTheme.emeraldDark)
+                                .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                            }
                         }
                         .padding(.horizontal, 14)
                         .padding(.vertical, 9)
@@ -54,39 +137,50 @@ struct MainView: View {
                         .padding(20)
                     }
                 }
-                .allowsHitTesting(false)
                 .transition(.move(edge: .bottom).combined(with: .opacity))
                 .zIndex(100)
             }
         }
         .animation(.easeOut(duration: 0.18), value: store.isCommandPalettePresented)
         .animation(.spring(response: 0.25, dampingFraction: 0.82), value: store.toastMessage)
-        .sheet(isPresented: $store.isOnboardingPresented) {
-            OnboardingProfileSheet().environmentObject(store)
+        .onAppear {
+            store.undoManager = undoManager
         }
-        .sheet(isPresented: $store.isSettingsPresented) {
-            SettingsView().environmentObject(store)
+        .onChange(of: undoManager) { _, next in
+            store.undoManager = next
         }
-        .sheet(isPresented: $store.isWorksheetPresented) {
-            A4WorksheetSheet().environmentObject(store)
+        .sheet(isPresented: $bindableStore.isOnboardingPresented) {
+            OnboardingProfileSheet()
+                .background(WindowLifecycleBridge(autosaveName: "FountypeOnboardingSheet"))
         }
-        .sheet(isPresented: $store.isBackupPresented) {
-            DataBackupSheet().environmentObject(store)
+        .sheet(isPresented: $bindableStore.isWorksheetPresented) {
+            A4WorksheetSheet()
+                .background(WindowLifecycleBridge(autosaveName: "FountypeWorksheetSheet"))
         }
-        .sheet(isPresented: $store.isDailyPlanPresented) {
-            DailyReviewPlanSheet().environmentObject(store)
+        .sheet(isPresented: $bindableStore.isBackupPresented) {
+            DataBackupSheet()
+                .background(WindowLifecycleBridge(autosaveName: "FountypeBackupSheet"))
+        }
+        .sheet(isPresented: $bindableStore.isDailyPlanPresented) {
+            DailyReviewPlanSheet()
+                .background(WindowLifecycleBridge(autosaveName: "FountypeDailyPlanSheet"))
         }
     }
 
     private var sidebar: some View {
-        VStack(spacing: 0) {
-            // Brand Header + Quick ⌘K trigger
+        @Bindable var bindableStore = store
+
+        return VStack(spacing: 0) {
+            // Brand Header
             HStack(spacing: 10) {
                 ZStack {
                     RoundedRectangle(cornerRadius: 9, style: .continuous)
                         .fill(
                             LinearGradient(
-                                colors: [Color(red: 0.04, green: 0.44, blue: 0.37), Color(red: 0.02, green: 0.29, blue: 0.24)],
+                                colors: [
+                                    WKTheme.accent(scheme, active: appearsActive),
+                                    Color(red: 0.02, green: 0.29, blue: 0.24).opacity(appearsActive ? 1.0 : 0.65)
+                                ],
                                 startPoint: .topLeading,
                                 endPoint: .bottomTrailing
                             )
@@ -96,7 +190,7 @@ struct MainView: View {
                             .font(.system(size: 13.5, weight: .bold, design: .rounded))
                             .foregroundStyle(Color(red: 0.98, green: 0.97, blue: 0.94))
                         RoundedRectangle(cornerRadius: 1)
-                            .fill(Color(red: 0.95, green: 0.72, blue: 0.24))
+                            .fill(Color(red: 0.95, green: 0.72, blue: 0.24).opacity(appearsActive ? 1.0 : 0.6))
                             .frame(width: 2.2, height: 12)
                     }
                 }
@@ -106,6 +200,7 @@ struct MainView: View {
                 VStack(alignment: .leading, spacing: 1) {
                     Text("Fountype 思涌")
                         .font(.system(size: 14, weight: .bold))
+                        .foregroundStyle(WKTheme.ink(scheme, active: appearsActive))
                     Text(store.isGuidedProfile ? "引导学习 · 学生模式" : "专注盲打 · 极简模式")
                         .font(.system(size: 10.5, weight: .medium))
                         .foregroundStyle(.secondary)
@@ -145,7 +240,7 @@ struct MainView: View {
             .padding(.horizontal, 12)
             .padding(.bottom, 8)
 
-            List(selection: $store.activeSection) {
+            List(selection: $bindableStore.activeSection) {
                 Section("核心工作区") {
                     ForEach(AppSection.allCases) { section in
                         Label {
@@ -157,8 +252,8 @@ struct MainView: View {
                                         .font(.system(size: 10.5, weight: .bold, design: .monospaced))
                                         .padding(.horizontal, 6)
                                         .padding(.vertical, 1)
-                                        .background(WKTheme.amber.opacity(0.18))
-                                        .foregroundStyle(WKTheme.amber)
+                                        .background(WKTheme.amber.opacity(appearsActive ? 0.18 : 0.10))
+                                        .foregroundStyle(appearsActive ? WKTheme.amber : .secondary)
                                         .clipShape(Capsule())
                                 }
                                 if section == .report && store.isGuidedProfile {
@@ -166,8 +261,8 @@ struct MainView: View {
                                         .font(.system(size: 10, weight: .bold, design: .monospaced))
                                         .padding(.horizontal, 6)
                                         .padding(.vertical, 1)
-                                        .background(WKTheme.amber.opacity(0.16))
-                                        .foregroundStyle(WKTheme.amber)
+                                        .background(WKTheme.amber.opacity(appearsActive ? 0.16 : 0.09))
+                                        .foregroundStyle(appearsActive ? WKTheme.amber : .secondary)
                                         .clipShape(Capsule())
                                 }
                             }
@@ -201,7 +296,7 @@ struct MainView: View {
                     .buttonStyle(.plain)
 
                     Button {
-                        store.isSettingsPresented = true
+                        openSettings()
                     } label: {
                         Label("偏好设置", systemImage: "gearshape")
                     }
@@ -217,11 +312,11 @@ struct MainView: View {
                 HStack(spacing: 10) {
                     ZStack {
                         Circle()
-                            .fill(WKTheme.amber.opacity(0.18))
+                            .fill(WKTheme.amber.opacity(appearsActive ? 0.18 : 0.10))
                             .frame(width: 30, height: 30)
                         Text(String((store.learnerProfile.studentName.isEmpty ? "学" : store.learnerProfile.studentName).prefix(1)))
                             .font(.system(size: 13, weight: .bold))
-                            .foregroundStyle(WKTheme.amber)
+                            .foregroundStyle(appearsActive ? WKTheme.amber : .secondary)
                     }
                     VStack(alignment: .leading, spacing: 1) {
                         Text(store.learnerProfile.studentName.isEmpty ? "Fountype 学员" : store.learnerProfile.studentName)
@@ -250,7 +345,7 @@ struct MainView: View {
                     HStack {
                         Label("连续 \(store.streakSummary.currentStreak) 天", systemImage: "flame.fill")
                             .font(.system(size: 11.5, weight: .semibold))
-                            .foregroundStyle(WKTheme.amber)
+                            .foregroundStyle(appearsActive ? WKTheme.amber : .secondary)
                         Spacer()
                         Button {
                             store.selectWorkspaceProfile(.guided)

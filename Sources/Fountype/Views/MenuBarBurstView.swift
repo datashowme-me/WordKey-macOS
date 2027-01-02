@@ -4,7 +4,7 @@ import Combine
 
 /// Concept Board Screen 06: MenuBarExtra 1-Min Micro Burst Popover
 struct MenuBarBurstView: View {
-    @EnvironmentObject private var store: AppStore
+    @Environment(AppStore.self) private var store
     @Environment(\.colorScheme) private var scheme
 
     @State private var burstWords: [WordItem] = []

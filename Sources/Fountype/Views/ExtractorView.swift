@@ -3,7 +3,7 @@ import UniformTypeIdentifiers
 
 /// Concept Board Screen 08: ExtractorView · Split Article Vocab Extractor with Status Tabs & Sticky CTA
 struct ExtractorView: View {
-    @EnvironmentObject private var store: AppStore
+    @Environment(AppStore.self) private var store
     @Environment(\.colorScheme) private var scheme
 
     @State private var selectedArticleId: String = OfficialCatalog.sampleArticles.first?.id ?? ""
@@ -329,11 +329,16 @@ struct ExtractorView: View {
 
     private func importTextFile() {
         guard let url = PersistenceStore.openFileWithPanel(allowedContentTypes: [.plainText, .text], title: "导入英文文本文件") else { return }
-        if let content = try? String(contentsOf: url, encoding: .utf8) {
-            customTitle = url.deletingPathExtension().lastPathComponent
-            customText = content
-            runExtraction()
-            store.showToast("已导入「\(url.lastPathComponent)」并提取 \(extractedWords.count) 词")
+        Task {
+            let content = await Task.detached(priority: .userInitiated) {
+                try? String(contentsOf: url, encoding: .utf8)
+            }.value
+            if let content {
+                customTitle = url.deletingPathExtension().lastPathComponent
+                customText = content
+                runExtraction()
+                store.showToast("已导入「\(url.lastPathComponent)」并提取 \(extractedWords.count) 词")
+            }
         }
     }
 }

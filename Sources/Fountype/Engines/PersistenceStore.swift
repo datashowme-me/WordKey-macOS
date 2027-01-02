@@ -1,6 +1,7 @@
 import Foundation
 import AppKit
 import UniformTypeIdentifiers
+import os
 
 struct PersistedState: Codable {
     var settings: AppSettings = AppSettings()
@@ -13,6 +14,64 @@ struct PersistedState: Codable {
     var learnerProfile: LearnerProfile = LearnerProfile()
     var dailyPlanDismissedDate: String = ""
     var activeDictId: String = "starter"
+    var activeSection: AppSection = .practice
+    var practiceMode: PracticeMode = .copy
+    var globalIndex: Int = 0
+
+    enum CodingKeys: String, CodingKey {
+        case settings, notebook, reviewEvents, checkIns, badges, history
+        case totalPracticed, learnerProfile, dailyPlanDismissedDate
+        case activeDictId, activeSection, practiceMode, globalIndex
+    }
+
+    init() {}
+
+    init(
+        settings: AppSettings,
+        notebook: [NotebookWordItem],
+        reviewEvents: [ReviewEvent],
+        checkIns: [String: DailyCheckInRecord],
+        badges: [BadgeItem],
+        history: [TaskProgressPoint],
+        totalPracticed: Int,
+        learnerProfile: LearnerProfile,
+        dailyPlanDismissedDate: String,
+        activeDictId: String,
+        activeSection: AppSection,
+        practiceMode: PracticeMode,
+        globalIndex: Int
+    ) {
+        self.settings = settings
+        self.notebook = notebook
+        self.reviewEvents = reviewEvents
+        self.checkIns = checkIns
+        self.badges = badges
+        self.history = history
+        self.totalPracticed = totalPracticed
+        self.learnerProfile = learnerProfile
+        self.dailyPlanDismissedDate = dailyPlanDismissedDate
+        self.activeDictId = activeDictId
+        self.activeSection = activeSection
+        self.practiceMode = practiceMode
+        self.globalIndex = globalIndex
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        settings = try c.decodeIfPresent(AppSettings.self, forKey: .settings) ?? AppSettings()
+        notebook = try c.decodeIfPresent([NotebookWordItem].self, forKey: .notebook) ?? []
+        reviewEvents = try c.decodeIfPresent([ReviewEvent].self, forKey: .reviewEvents) ?? []
+        checkIns = try c.decodeIfPresent([String: DailyCheckInRecord].self, forKey: .checkIns) ?? [:]
+        badges = try c.decodeIfPresent([BadgeItem].self, forKey: .badges) ?? OfficialCatalog.defaultBadges
+        history = try c.decodeIfPresent([TaskProgressPoint].self, forKey: .history) ?? []
+        totalPracticed = try c.decodeIfPresent(Int.self, forKey: .totalPracticed) ?? 0
+        learnerProfile = try c.decodeIfPresent(LearnerProfile.self, forKey: .learnerProfile) ?? LearnerProfile()
+        dailyPlanDismissedDate = try c.decodeIfPresent(String.self, forKey: .dailyPlanDismissedDate) ?? ""
+        activeDictId = try c.decodeIfPresent(String.self, forKey: .activeDictId) ?? "starter"
+        activeSection = try c.decodeIfPresent(AppSection.self, forKey: .activeSection) ?? .practice
+        practiceMode = try c.decodeIfPresent(PracticeMode.self, forKey: .practiceMode) ?? (settings.dictationMode ? .recall : .copy)
+        globalIndex = try c.decodeIfPresent(Int.self, forKey: .globalIndex) ?? 0
+    }
 }
 
 final class PersistenceStore {
@@ -21,6 +80,11 @@ final class PersistenceStore {
     let appSupportDirectory: URL
     private let stateFileURL: URL
     private let legacyStateFileURL: URL
+
+    private let ioQueue = DispatchQueue(label: "me.datashowme.fountype.persistence", qos: .utility)
+    private let signposter = OSSignposter(subsystem: "me.datashowme.fountype.macos", category: "Persistence")
+    private var pendingState: PersistedState?
+    private var pendingWriteWorkItem: DispatchWorkItem?
 
     init() {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
@@ -37,7 +101,6 @@ final class PersistenceStore {
               var decoded = try? JSONDecoder().decode(PersistedState.self, from: data) else {
             return PersistedState()
         }
-        // Reconcile badges with latest catalog definitions
         let unlocked = Set(decoded.badges.filter { $0.unlocked }.map { $0.id })
         decoded.badges = OfficialCatalog.defaultBadges.map { def in
             var copy = def
@@ -47,7 +110,38 @@ final class PersistenceStore {
         return decoded
     }
 
+    /// Debounced non-blocking background write so typing on @MainActor never stalls on disk IO.
     func save(_ state: PersistedState) {
+        ioQueue.async { [weak self] in
+            guard let self else { return }
+            self.pendingState = state
+            self.pendingWriteWorkItem?.cancel()
+            let work = DispatchWorkItem { [weak self] in
+                guard let self, let snapshot = self.pendingState else { return }
+                self.pendingState = nil
+                self.writeAtomically(snapshot)
+            }
+            self.pendingWriteWorkItem = work
+            self.ioQueue.asyncAfter(deadline: .now() + 0.3, execute: work)
+        }
+    }
+
+    /// Synchronous flush invoked during graceful app termination (⌘Q) so zero progress is ever lost.
+    func flush() {
+        ioQueue.sync {
+            pendingWriteWorkItem?.cancel()
+            pendingWriteWorkItem = nil
+            if let snapshot = pendingState {
+                pendingState = nil
+                writeAtomically(snapshot)
+            }
+        }
+    }
+
+    private func writeAtomically(_ state: PersistedState) {
+        let signpostID = signposter.makeSignpostID()
+        let interval = signposter.beginInterval("SaveState", id: signpostID)
+        defer { signposter.endInterval("SaveState", interval) }
         do {
             let encoder = JSONEncoder()
             encoder.outputFormatting = [.prettyPrinted, .sortedKeys]

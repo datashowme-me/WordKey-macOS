@@ -11,7 +11,8 @@ struct PaletteAction: Identifiable {
 }
 
 struct CommandPaletteOverlay: View {
-    @EnvironmentObject private var store: AppStore
+    @Environment(AppStore.self) private var store
+    @Environment(\.openSettings) private var openSettings
     @State private var query: String = ""
     @State private var selectedIndex: Int = 0
     @FocusState private var isSearchFocused: Bool
@@ -110,7 +111,7 @@ struct CommandPaletteOverlay: View {
                 icon: "gearshape",
                 shortcut: "⌘,",
                 keywords: "settings preferences 设置 偏好"
-            ) { store.isSettingsPresented = true },
+            ) { openSettings() },
         ]
 
         // Quick deck switching directly inside Command Palette

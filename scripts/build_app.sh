@@ -73,6 +73,8 @@ cat > "$CONTENTS_DIR/Info.plist" <<'PLIST'
     <string>14.0</string>
     <key>NSHighResolutionCapable</key>
     <true/>
+    <key>NSObservationTrackingEnabled</key>
+    <true/>
     <key>NSHumanReadableCopyright</key>
     <string>Fountype 思涌 — Native macOS Offline Vocabulary Typing App (GPL-3.0 Dictionaries)</string>
     <key>NSPrincipalClass</key>

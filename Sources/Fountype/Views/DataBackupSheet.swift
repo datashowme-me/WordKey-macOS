@@ -2,7 +2,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 struct DataBackupSheet: View {
-    @EnvironmentObject private var store: AppStore
+    @Environment(AppStore.self) private var store
     @Environment(\.dismiss) private var dismiss
 
     @State private var importMode: BackupImportMode = .merge
@@ -134,19 +134,30 @@ struct DataBackupSheet: View {
             return
         }
         selectedFileName = url.lastPathComponent
-        do {
-            let data = try Data(contentsOf: url)
-            let decoded = try JSONDecoder().decode(WordKeyBackupFile.self, from: data)
-            guard decoded.app == "fountype" || decoded.app == "wordkey" else {
-                parseError = "该 JSON 文件不是有效的 Fountype / WordKey 备份格式。"
+        Task {
+            let result: Result<WordKeyBackupFile, Error> = await Task.detached(priority: .userInitiated) {
+                do {
+                    let data = try Data(contentsOf: url)
+                    let decoded = try JSONDecoder().decode(WordKeyBackupFile.self, from: data)
+                    return .success(decoded)
+                } catch {
+                    return .failure(error)
+                }
+            }.value
+
+            switch result {
+            case .success(let decoded):
+                guard decoded.app == "fountype" || decoded.app == "wordkey" else {
+                    parseError = "该 JSON 文件不是有效的 Fountype / WordKey 备份格式。"
+                    parsedBackup = nil
+                    return
+                }
+                parseError = ""
+                parsedBackup = decoded
+            case .failure(let error):
+                parseError = "无法解析备份文件：\(error.localizedDescription)"
                 parsedBackup = nil
-                return
             }
-            parseError = ""
-            parsedBackup = decoded
-        } catch {
-            parseError = "无法解析备份文件：\(error.localizedDescription)"
-            parsedBackup = nil
         }
     }
 }

@@ -4,7 +4,7 @@ import UniformTypeIdentifiers
 
 /// Concept Board Screen 09: ReportView · Swiss Editorial KPI Row & Dual-Line Retention Analytics
 struct ReportView: View {
-    @EnvironmentObject private var store: AppStore
+    @Environment(AppStore.self) private var store
     @Environment(\.colorScheme) private var scheme
 
     private var dashboard: MasteryDashboard { store.masteryDashboard }

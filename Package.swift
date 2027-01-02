@@ -13,6 +13,11 @@ let package = Package(
         .executableTarget(
             name: "Fountype",
             path: "Sources/Fountype"
+        ),
+        .testTarget(
+            name: "FountypeTests",
+            dependencies: ["Fountype"],
+            path: "Tests/FountypeTests"
         )
     ]
 )

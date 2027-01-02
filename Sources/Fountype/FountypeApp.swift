@@ -7,6 +7,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.activate(ignoringOtherApps: true)
     }
 
+    func applicationWillTerminate(_ notification: Notification) {
+        // WWDC26 P0-4: Flush debounced background persistence synchronously on graceful quit (⌘Q)
+        PersistenceStore.shared.flush()
+    }
+
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
         false
     }
@@ -24,22 +29,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 @main
 struct FountypeApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
-    @StateObject private var store = AppStore()
+    @State private var store = AppStore()
 
     var body: some Scene {
         WindowGroup("Fountype · 思涌") {
             MainView()
-                .environmentObject(store)
+                .environment(store)
                 .frame(minWidth: 1040, minHeight: 680)
         }
         .defaultSize(width: 1280, height: 820)
         .commands {
-            CommandGroup(replacing: .appSettings) {
-                Button("偏好设置...") {
-                    store.isSettingsPresented = true
-                }
-                .keyboardShortcut(",", modifiers: .command)
-
+            CommandGroup(after: .appSettings) {
                 Button("切换工作区模式（专注 / 引导）...") {
                     store.isOnboardingPresented = true
                 }
@@ -112,10 +112,16 @@ struct FountypeApp: App {
             }
         }
 
+        // Standard macOS native Settings window (⌘,)
+        Settings {
+            SettingsView()
+                .environment(store)
+        }
+
         // Concept Board Screen 06: Native macOS MenuBarExtra 1-Min Micro Burst Window
         MenuBarExtra {
             MenuBarBurstView()
-                .environmentObject(store)
+                .environment(store)
         } label: {
             HStack(spacing: 3) {
                 Image(systemName: "keyboard")

@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct OnboardingProfileSheet: View {
-    @EnvironmentObject private var store: AppStore
+    @Environment(AppStore.self) private var store
     @Environment(\.colorScheme) private var scheme
     @Environment(\.dismiss) private var dismiss
 

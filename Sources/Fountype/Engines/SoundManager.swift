@@ -1,5 +1,6 @@
 import Foundation
 import AVFoundation
+import os
 
 /// Native macOS audio engine:
 /// - Polyphonic zero-latency mechanical switch sound playback via AVAudioEngine + pre-decoded PCM buffers
@@ -15,6 +16,7 @@ final class SoundManager: NSObject, AVAudioPlayerDelegate, AVSpeechSynthesizerDe
 
     private var pcmBuffers: [String: AVAudioPCMBuffer] = [:]
     private let decodeQueue = DispatchQueue(label: "me.datashowme.fountype.sound.decode", qos: .userInitiated)
+    private let signposter = OSSignposter(subsystem: "me.datashowme.fountype.macos", category: "Audio")
 
     private var voicePlayer: AVAudioPlayer?
     private let synthesizer = AVSpeechSynthesizer()
@@ -103,6 +105,9 @@ final class SoundManager: NSObject, AVAudioPlayerDelegate, AVSpeechSynthesizerDe
     @discardableResult
     private func loadPCMBuffer(filename: String) -> AVAudioPCMBuffer? {
         if let cached = pcmBuffers[filename] { return cached }
+        let spID = signposter.makeSignpostID()
+        let interval = signposter.beginInterval("DecodeAudioBuffer", id: spID, "\(filename, privacy: .public)")
+        defer { signposter.endInterval("DecodeAudioBuffer", interval) }
         guard let url = DictionaryEngine.locateResource(subdirectory: "sounds", filename: filename),
               let file = try? AVAudioFile(forReading: url) else {
             return nil
@@ -310,7 +315,10 @@ final class SoundManager: NSObject, AVAudioPlayerDelegate, AVSpeechSynthesizerDe
         let lower = word.lowercased()
         let cacheURL = cachedAudioFileURL(word: lower, accent: accent)
 
-        if let data = try? Data(contentsOf: cacheURL), data.count > 400 {
+        let cachedData: Data? = await Task.detached(priority: .userInitiated) {
+            try? Data(contentsOf: cacheURL)
+        }.value
+        if let data = cachedData, data.count > 400 {
             return await playAudioData(data, rate: rate, session: session)
         }
 

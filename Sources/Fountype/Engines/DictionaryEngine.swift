@@ -1,4 +1,5 @@
 import Foundation
+import os
 
 private struct RawDictEntry: Decodable {
     let name: String?
@@ -45,6 +46,7 @@ private struct PassageEntry: Decodable {
 final class DictionaryEngine {
     static let shared = DictionaryEngine()
 
+    private let signposter = OSSignposter(subsystem: "me.datashowme.fountype.macos", category: "Dictionary")
     private let lock = NSLock()
     private var dictCache: [String: [WordItem]] = [:]
     private var passagesCache: [String: PassageEntry]?
@@ -131,6 +133,10 @@ final class DictionaryEngine {
     }
 
     private func loadOfficialDictionarySync(dictId: String) throws -> (meta: DictionaryMeta, words: [WordItem]) {
+        let spID = signposter.makeSignpostID()
+        let interval = signposter.beginInterval("LoadDictionary", id: spID, "\(dictId, privacy: .public)")
+        defer { signposter.endInterval("LoadDictionary", interval) }
+
         guard let meta = OfficialCatalog.dictionaries.first(where: { $0.id == dictId }) else {
             throw NSError(domain: "Fountype", code: 404, userInfo: [NSLocalizedDescriptionKey: "未找到词库配置: \(dictId)"])
         }
@@ -278,6 +284,9 @@ final class DictionaryEngine {
         maxWords: Int = 100,
         minLength: Int = 4
     ) -> (words: [WordItem], totalTokens: Int) {
+        let spID = signposter.makeSignpostID()
+        let interval = signposter.beginInterval("ExtractVocabulary", id: spID)
+        defer { signposter.endInterval("ExtractVocabulary", interval) }
         let sentences = text
             .replacingOccurrences(of: "\r\n", with: "\n")
             .components(separatedBy: CharacterSet(charactersIn: ".!?\n"))

@@ -1,6 +1,6 @@
 import Foundation
 
-enum AppSection: String, CaseIterable, Identifiable {
+enum AppSection: String, CaseIterable, Codable, Identifiable {
     case practice
     case library
     case extractor

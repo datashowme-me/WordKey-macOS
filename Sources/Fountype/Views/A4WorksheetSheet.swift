@@ -3,7 +3,7 @@ import AppKit
 
 /// Concept Board Screen 10: A4WorksheetSheet · Split Live A4 Paper Preview + Inspector Options
 struct A4WorksheetSheet: View {
-    @EnvironmentObject private var store: AppStore
+    @Environment(AppStore.self) private var store
     @Environment(\.colorScheme) private var scheme
     @Environment(\.dismiss) private var dismiss
 

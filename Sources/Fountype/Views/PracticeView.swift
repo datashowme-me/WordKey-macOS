@@ -2,8 +2,9 @@ import SwiftUI
 import AppKit
 
 struct PracticeView: View {
-    @EnvironmentObject private var store: AppStore
+    @Environment(AppStore.self) private var store
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.appearsActive) private var appearsActive
 
     @State private var showPassage = false
     @State private var showPassageCn = true
@@ -24,6 +25,9 @@ struct PracticeView: View {
 
                 ScrollView {
                     VStack(spacing: isGuided ? 18 : 22) {
+                        if store.shouldShowProfileBanner {
+                            nonBlockingProfileBanner
+                        }
                         if isGuided {
                             guidedStreakHeader
                         }
@@ -147,7 +151,7 @@ struct PracticeView: View {
                             .font(.system(size: 11.5, weight: selected ? .semibold : .medium))
                             .padding(.horizontal, 8.5)
                             .padding(.vertical, 4)
-                            .background(selected ? WKTheme.accent(scheme) : Color.clear)
+                            .background(selected ? WKTheme.accent(scheme, active: appearsActive) : Color.clear)
                             .foregroundStyle(selected ? .white : WKTheme.muted(scheme))
                             .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
                     }
@@ -211,6 +215,53 @@ struct PracticeView: View {
         }
         .padding(.horizontal, 20)
         .padding(.vertical, 10)
+    }
+
+    // Non-blocking first-launch Dual Profile Banner (WWDC26 P2-1: no forced onboarding modal wall)
+    private var nonBlockingProfileBanner: some View {
+        HStack(spacing: 12) {
+            Image(systemName: "sparkles")
+                .foregroundStyle(WKTheme.accent(scheme, active: appearsActive))
+            VStack(alignment: .leading, spacing: 2) {
+                Text("欢迎使用 Fountype 思涌 · 可随时切换双工作区模式")
+                    .font(.system(size: 12.5, weight: .semibold))
+                    .foregroundStyle(WKTheme.ink(scheme, active: appearsActive))
+                Text("直接敲击键盘即可开始练习，或选择「专注盲打（极简） / 引导学习（十指色标）」")
+                    .font(.system(size: 11.5))
+                    .foregroundStyle(WKTheme.muted(scheme))
+            }
+            Spacer()
+            Button("专注盲打") {
+                store.selectWorkspaceProfile(.focus, finishOnboarding: true)
+            }
+            .buttonStyle(.borderedProminent)
+            .tint(WKTheme.emerald)
+            .controlSize(.small)
+
+            Button("引导学习") {
+                store.selectWorkspaceProfile(.guided, finishOnboarding: true)
+            }
+            .buttonStyle(.bordered)
+            .controlSize(.small)
+
+            Button {
+                store.dismissProfileBanner()
+            } label: {
+                Image(systemName: "xmark")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(WKTheme.muted(scheme))
+            }
+            .buttonStyle(.plain)
+            .help("关闭提示")
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
+        .background(WKTheme.surface(scheme))
+        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .strokeBorder(WKTheme.accent(scheme, active: appearsActive).opacity(0.35), lineWidth: 1)
+        )
     }
 
     // MARK: - Guided Mode Daily Streak Star Banner (Screen 04)
@@ -476,9 +527,9 @@ struct PracticeView: View {
                             .font(WKTheme.wordFont(store.settings.wordFont, size: fontSize, profile: store.settings.workspaceProfile))
                             .foregroundStyle(
                                 isTyped
-                                    ? WKTheme.accent(scheme)
+                                    ? WKTheme.accent(scheme, active: appearsActive)
                                     : (isCurrent
-                                        ? (store.hasErrorFlash ? WKTheme.crimson : (isGuided ? WKTheme.activeBlue : WKTheme.ink(scheme).opacity(0.6)))
+                                        ? (store.hasErrorFlash ? WKTheme.crimson : (isGuided ? WKTheme.activeBlue : WKTheme.ink(scheme, active: appearsActive).opacity(0.6)))
                                         : (isRevealedHint ? WKTheme.amber : WKTheme.muted(scheme).opacity(0.42)))
                             )
                             .frame(minWidth: ch == " " ? 20 : nil)

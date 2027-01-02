@@ -38,10 +38,11 @@ enum WKTheme {
             : Color(red: 0.882, green: 0.875, blue: 0.847)   // #E1DFD8
     }
 
-    static func ink(_ scheme: ColorScheme) -> Color {
-        scheme == .dark
+    static func ink(_ scheme: ColorScheme, active: Bool = true) -> Color {
+        let base = scheme == .dark
             ? Color(red: 0.945, green: 0.953, blue: 0.961)
             : Color(red: 0.098, green: 0.125, blue: 0.157)
+        return active ? base : base.opacity(0.68)
     }
 
     static func muted(_ scheme: ColorScheme) -> Color {
@@ -50,12 +51,20 @@ enum WKTheme {
             : Color(red: 0.427, green: 0.467, blue: 0.518)
     }
 
-    static func accent(_ scheme: ColorScheme) -> Color {
-        scheme == .dark ? emeraldDark : emerald
+    /// Respects macOS 27 window inactive visual distinction (`appearsActive`).
+    static func accent(_ scheme: ColorScheme, active: Bool = true) -> Color {
+        let base = scheme == .dark ? emeraldDark : emerald
+        return active ? base : muted(scheme).opacity(0.75)
     }
 
-    static func pastelZoneColor(_ finger: FingerType, scheme: ColorScheme) -> Color {
-        let opacity = scheme == .dark ? 0.26 : 0.22
+    /// Computes concentric inner corner radius to stay visually harmonious with outer containers.
+    static func concentricRadius(outer: CGFloat, inset: CGFloat, minRadius: CGFloat = 6) -> CGFloat {
+        max(minRadius, outer - inset)
+    }
+
+    static func pastelZoneColor(_ finger: FingerType, scheme: ColorScheme, active: Bool = true) -> Color {
+        let baseOpacity = scheme == .dark ? 0.26 : 0.22
+        let opacity = active ? baseOpacity : baseOpacity * 0.45
         switch finger {
         case .pinky: return Color(red: 0.93, green: 0.36, blue: 0.47).opacity(opacity)
         case .ring: return Color(red: 0.95, green: 0.66, blue: 0.25).opacity(opacity)
@@ -93,6 +102,7 @@ struct ShakeEffect: GeometryEffect {
 
 struct WKCardModifier: ViewModifier {
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.appearsActive) private var appearsActive
     var padding: CGFloat = 16
     var cornerRadius: CGFloat = 14
 
@@ -103,7 +113,7 @@ struct WKCardModifier: ViewModifier {
             .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
             .overlay(
                 RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                    .strokeBorder(WKTheme.border(scheme), lineWidth: 1)
+                    .strokeBorder(WKTheme.border(scheme).opacity(appearsActive ? 1.0 : 0.65), lineWidth: 1)
             )
     }
 }
