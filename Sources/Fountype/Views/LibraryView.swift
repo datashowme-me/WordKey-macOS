@@ -174,7 +174,8 @@ struct LibraryView: View {
                         .font(.system(size: 20, weight: .bold))
                         .foregroundStyle(WKTheme.ink(scheme))
                     let totalCatalogWords = OfficialCatalog.dictionaries.reduce(0) { $0 + $1.wordCountApprox }
-                    Text("15 套内置离线词库 · 共约 \(totalCatalogWords) 词 · 100% 本地秒开")
+                    let catalogCount = OfficialCatalog.dictionaries.count + 1 // + 精选核心词表
+                    Text("\(catalogCount) 套内置离线词库 · 共约 \(totalCatalogWords) 词 · 100% 本地秒开")
                         .font(.system(size: 12))
                         .foregroundStyle(WKTheme.muted(scheme))
                 }

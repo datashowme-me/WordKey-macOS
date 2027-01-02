@@ -104,7 +104,7 @@ struct ReportView: View {
             )
             swissKpiCard(
                 label: "实时速度",
-                value: "\(store.stats.wpm) wpm",
+                value: store.stats.wpm > 0 ? "\(store.stats.wpm) wpm" : "—",
                 badge: "今日 \(store.todayPracticedCount) 词",
                 tint: WKTheme.accent(scheme)
             )
@@ -169,7 +169,8 @@ struct ReportView: View {
 
                 LineMark(
                     x: .value("日期", pt.label),
-                    y: .value("词数", pt.wordsPracticed)
+                    y: .value("词数", pt.wordsPracticed),
+                    series: .value("指标", "每日拼写词数")
                 )
                 .interpolationMethod(.catmullRom)
                 .foregroundStyle(WKTheme.accent(scheme))
@@ -178,7 +179,8 @@ struct ReportView: View {
                 if pt.wordsPracticed > 0 {
                     LineMark(
                         x: .value("日期", pt.label),
-                        y: .value("正确率", pt.accuracy)
+                        y: .value("正确率", pt.accuracy),
+                        series: .value("指标", "正确率")
                     )
                     .interpolationMethod(.catmullRom)
                     .foregroundStyle(WKTheme.ink(scheme).opacity(0.65))
