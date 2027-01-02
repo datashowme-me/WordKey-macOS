@@ -1,5 +1,4 @@
 import SwiftUI
-import AppKit
 
 struct PracticeView: View {
     @Environment(AppStore.self) private var store
@@ -66,6 +65,37 @@ struct PracticeView: View {
             isSpeakingPassage = false
             aiErrorMessage = ""
         }
+        #if !os(macOS)
+        .focusable()
+        .onKeyPress { press in
+            guard store.activeSection == .practice, !store.isAnySheetOpen else { return .ignored }
+            if press.key == .tab {
+                store.playCurrentWordAudio()
+                return .handled
+            }
+            if press.key == .escape {
+                store.handleResetCurrentWord()
+                return .handled
+            }
+            if press.key == .delete {
+                store.handleBackspace()
+                return .handled
+            }
+            if press.key == .space {
+                store.handleCharacterInput(" ")
+                return .handled
+            }
+            if press.characters.count == 1, let ch = press.characters.first,
+               let scalar = ch.unicodeScalars.first, scalar.isASCII {
+                let allowed = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: " '-.,/"))
+                if allowed.contains(scalar) {
+                    store.handleCharacterInput(ch)
+                    return .handled
+                }
+            }
+            return .ignored
+        }
+        #endif
     }
 
     // MARK: - Unified Minimal Top Bar (Concept Board Screens 01, 02, 04)

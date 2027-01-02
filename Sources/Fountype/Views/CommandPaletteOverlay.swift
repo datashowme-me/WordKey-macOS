@@ -12,7 +12,9 @@ struct PaletteAction: Identifiable {
 
 struct CommandPaletteOverlay: View {
     @Environment(AppStore.self) private var store
+    #if os(macOS)
     @Environment(\.openSettings) private var openSettings
+    #endif
     @State private var query: String = ""
     @State private var selectedIndex: Int = 0
     @FocusState private var isSearchFocused: Bool
@@ -75,7 +77,7 @@ struct CommandPaletteOverlay: View {
             PaletteAction(
                 id: "nav-library",
                 title: "前往词库与生词本",
-                subtitle: "浏览 15 套内置离线词库与 6 阶艾宾浩斯生词表",
+                subtitle: "浏览 \(OfficialCatalog.dictionaries.count) 套内置离线词库与 6 阶艾宾浩斯生词表",
                 icon: "books.vertical",
                 shortcut: "⌘2",
                 keywords: "library decks notebook 词库 生词本"
@@ -111,7 +113,13 @@ struct CommandPaletteOverlay: View {
                 icon: "gearshape",
                 shortcut: "⌘,",
                 keywords: "settings preferences 设置 偏好"
-            ) { openSettings() },
+            ) {
+                #if os(macOS)
+                openSettings()
+                #else
+                store.isSettingsPresented = true
+                #endif
+            },
         ]
 
         // Quick deck switching directly inside Command Palette

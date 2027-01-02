@@ -1,6 +1,7 @@
 import SwiftUI
-import AppKit
 import CoreSpotlight
+#if os(macOS)
+import AppKit
 
 /// Configures the host NSWindow for WWDC26 P0 lifecycle compliance:
 /// - Graceful quit even when a sheet is presented (`preventsApplicationTerminationWhenModal = false`)
@@ -36,13 +37,24 @@ private struct WindowLifecycleBridge: NSViewRepresentable {
         window.attachedSheet?.preventsApplicationTerminationWhenModal = false
     }
 }
+#endif
 
 struct MainView: View {
     @Environment(AppStore.self) private var store
     @Environment(\.colorScheme) private var scheme
     @Environment(\.appearsActive) private var appearsActive
+    #if os(macOS)
     @Environment(\.openSettings) private var openSettings
+    #endif
     @Environment(\.undoManager) private var undoManager
+
+    private func presentSettings() {
+        #if os(macOS)
+        openSettings()
+        #else
+        store.isSettingsPresented = true
+        #endif
+    }
 
     var body: some View {
         @Bindable var bindableStore = store
@@ -63,10 +75,17 @@ struct MainView: View {
                         ReportView()
                     }
                 }
+                #if os(macOS)
                 .frame(minWidth: 780, maxWidth: .infinity, maxHeight: .infinity)
+                #else
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                #endif
             }
             .navigationSplitViewStyle(.balanced)
+            #if os(macOS)
             .background(WindowLifecycleBridge(autosaveName: "FountypeMainWindow"))
+            #endif
+            .preferredColorScheme(store.preferredColorScheme)
             .toolbar {
                 ToolbarItemGroup(placement: .primaryAction) {
                     Button {
@@ -158,20 +177,41 @@ struct MainView: View {
         }
         .sheet(isPresented: $bindableStore.isOnboardingPresented) {
             OnboardingProfileSheet()
+            #if os(macOS)
                 .background(WindowLifecycleBridge(autosaveName: "FountypeOnboardingSheet"))
+            #endif
         }
         .sheet(isPresented: $bindableStore.isWorksheetPresented) {
             A4WorksheetSheet()
+            #if os(macOS)
                 .background(WindowLifecycleBridge(autosaveName: "FountypeWorksheetSheet"))
+            #endif
         }
         .sheet(isPresented: $bindableStore.isBackupPresented) {
             DataBackupSheet()
+            #if os(macOS)
                 .background(WindowLifecycleBridge(autosaveName: "FountypeBackupSheet"))
+            #endif
         }
         .sheet(isPresented: $bindableStore.isDailyPlanPresented) {
             DailyReviewPlanSheet()
+            #if os(macOS)
                 .background(WindowLifecycleBridge(autosaveName: "FountypeDailyPlanSheet"))
+            #endif
         }
+        #if !os(macOS)
+        .sheet(isPresented: $bindableStore.isSettingsPresented) {
+            NavigationStack {
+                SettingsView()
+                    .navigationTitle("偏好设置")
+                    .toolbar {
+                        ToolbarItem(placement: .confirmationAction) {
+                            Button("完成") { store.isSettingsPresented = false }
+                        }
+                    }
+            }
+        }
+        #endif
     }
 
     private var sidebar: some View {
@@ -303,7 +343,7 @@ struct MainView: View {
                     .buttonStyle(.plain)
 
                     Button {
-                        openSettings()
+                        presentSettings()
                     } label: {
                         Label("偏好设置", systemImage: "gearshape")
                     }

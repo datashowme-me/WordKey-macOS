@@ -31,16 +31,16 @@ swift "$SCRIPT_DIR/make_icon.swift" "$ICON_SRC" "$BUILD_DIR/AppIcon.icns"
 
 echo "==> 3. Assembling Fountype.app bundle..."
 rm -rf "$APP_BUNDLE"
-mkdir -p "$MACOS_DIR" "$RES_DIR/dicts" "$RES_DIR/sounds"
+mkdir -p "$MACOS_DIR" "$RES_DIR/dicts"
 
 cp "$BIN_PATH" "$MACOS_DIR/Fountype"
 chmod +x "$MACOS_DIR/Fountype"
 cp "$BUILD_DIR/AppIcon.icns" "$RES_DIR/AppIcon.icns"
 rm -f "$BUILD_DIR/AppIcon.icns"
 
-# Bundle all 15 offline dictionaries, passages, notices & studio mechanical switch sounds
+# Bundle MIT-licensed offline dictionaries, original passages & Apple PrivacyInfo manifest
 cp -R "$ROOT_DIR/Resources/dicts/." "$RES_DIR/dicts/"
-cp -R "$ROOT_DIR/Resources/sounds/." "$RES_DIR/sounds/"
+cp "$ROOT_DIR/Resources/PrivacyInfo.xcprivacy" "$RES_DIR/PrivacyInfo.xcprivacy"
 
 cat > "$CONTENTS_DIR/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
@@ -56,7 +56,7 @@ cat > "$CONTENTS_DIR/Info.plist" <<'PLIST'
     <key>CFBundleIconFile</key>
     <string>AppIcon</string>
     <key>CFBundleIdentifier</key>
-    <string>me.datashowme.fountype.macos</string>
+    <string>me.datashowme.fountype</string>
     <key>CFBundleInfoDictionaryVersion</key>
     <string>6.0</string>
     <key>CFBundleName</key>
@@ -75,8 +75,10 @@ cat > "$CONTENTS_DIR/Info.plist" <<'PLIST'
     <true/>
     <key>NSObservationTrackingEnabled</key>
     <true/>
+    <key>ITSAppUsesNonExemptEncryption</key>
+    <false/>
     <key>NSHumanReadableCopyright</key>
-    <string>Fountype 思涌 — Native macOS Offline Vocabulary Typing App (GPL-3.0 Dictionaries)</string>
+    <string>© 2027 Fountype 思涌. All rights reserved.</string>
     <key>NSPrincipalClass</key>
     <string>NSApplication</string>
 </dict>

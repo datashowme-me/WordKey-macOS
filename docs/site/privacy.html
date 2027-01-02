@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>隐私政策 · Privacy Policy — Fountype 思涌</title>
+  <style>
+    :root { --bg: #faf9f6; --surface: #ffffff; --ink: #182026; --muted: #5c6873; --accent: #0f766e; --border: #e5e2dc; }
+    @media (prefers-color-scheme: dark) {
+      :root { --bg: #111519; --surface: #181e24; --ink: #eef2f5; --muted: #9aa7b2; --accent: #2dd4bf; --border: #27313b; }
+    }
+    body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", sans-serif; background: var(--bg); color: var(--ink); line-height: 1.7; }
+    .wrap { max-width: 760px; margin: 0 auto; padding: 44px 24px 80px; }
+    h1 { font-size: 30px; margin-bottom: 6px; }
+    h2 { font-size: 18px; margin-top: 28px; color: var(--accent); }
+    .meta { color: var(--muted); font-size: 13px; margin-bottom: 24px; }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 24px; }
+    a { color: var(--accent); }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <p><a href="./index.html">← 返回 Fountype 思涌主页</a></p>
+    <h1>隐私政策 / Privacy Policy</h1>
+    <p class="meta">生效日期 Effective Date: 2027-01-02 · App: Fountype (思涌)</p>
+
+    <div class="card">
+      <h2>1. 零账号、零收集、本地优先 / No Accounts &amp; Local-First Storage</h2>
+      <p>Fountype（思涌）无需注册登录，不设有开发者云端服务器，不收集、不上传、不出售任何个人身份信息、打字记录、生词本或学习统计。所有学习数据均保存在您的 macOS / iPadOS 设备本地。</p>
+      <p>Fountype requires no account and operates without developer backend servers. We do not collect, transmit, track, or sell any personal data, keystroke history, vocabulary notebooks, or learning analytics. All study records stay strictly on your device.</p>
+
+      <h2>2. 离线语音与系统智能 / Offline Speech &amp; On-Device Intelligence</h2>
+      <p>单词朗读完全使用苹果系统内置离线语音引擎（AVSpeechSynthesizer）；键盘轴体音效由本机实时算法合成。在支持的 Apple 设备上，语境释义优先使用 Apple 端侧模型（FoundationModels），全流程在本地完成。</p>
+      <p>Pronunciation relies exclusively on Apple's built-in offline AVSpeechSynthesizer, and mechanical switch feedback is synthesized locally. When supported, contextual explanations prioritize Apple's on-device FoundationModels.</p>
+
+      <h2>3. 可选的第三方 BYOK 模型 / Optional Bring-Your-Own-Key (BYOK) AI</h2>
+      <p>外部 AI 语境释义功能默认处于关闭状态。仅当您主动在「偏好设置」中填写自己的第三方 API Key 并点击触发语境补全时，应用才会将当前单词与例句直接发送至您自行配置的服务商接口，不经过开发者任何中转。导出本地 JSON 备份时，您的 API Key 会被自动剔除，绝不写入备份文件。在「引导学习（学生模式）」下，外部 BYOK 调用默认被禁止，需家长显式开启。</p>
+      <p>External BYOK AI enrichment is disabled by default. Only if you explicitly enter your own API key and trigger an explanation will the current word and example sentence be sent directly to your configured provider. API keys are stored locally and stripped automatically from backup exports. Guided (student) mode disables external BYOK calls by default.</p>
+
+      <h2>4. 无第三方广告与追踪 SDK / No Ads or Analytics SDKs</h2>
+      <p>本应用不包含任何第三方广告、埋点、追踪或商业统计 SDK。系统崩溃与性能诊断仅通过苹果原生 MetricKit 在本地留存。</p>
+
+      <h2>5. 联系我们 / Contact</h2>
+      <p>如对本隐私政策有任何疑问，请访问 <a href="./support.html">技术支持页面</a> 或通过 GitHub Issues 联系开发者。</p>
+    </div>
+  </main>
+</body>
+</html>

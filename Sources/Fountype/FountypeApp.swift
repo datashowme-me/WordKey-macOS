@@ -1,4 +1,5 @@
 import SwiftUI
+#if os(macOS)
 import AppKit
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
@@ -27,25 +28,46 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return true
     }
 }
+#endif
 
 @main
 struct FountypeApp: App {
+    #if os(macOS)
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
+    #endif
+    @Environment(\.scenePhase) private var scenePhase
     @State private var store = AppStore()
+
+    init() {
+        #if !os(macOS)
+        DiagnosticsMonitor.shared.start()
+        #endif
+    }
 
     var body: some Scene {
         WindowGroup("Fountype · 思涌") {
             MainView()
                 .environment(store)
+                #if os(macOS)
                 .frame(minWidth: 1040, minHeight: 680)
+                #endif
+                .onChange(of: scenePhase) { _, phase in
+                    if phase == .inactive || phase == .background {
+                        PersistenceStore.shared.flush()
+                    }
+                }
         }
+        #if os(macOS)
         .defaultSize(width: 1280, height: 820)
+        #endif
         .commands {
+            #if os(macOS)
             CommandGroup(after: .appSettings) {
                 Button("切换工作区模式（专注 / 引导）...") {
                     store.isOnboardingPresented = true
                 }
             }
+            #endif
 
             CommandGroup(after: .newItem) {
                 Button("命令面板...") {
@@ -114,6 +136,7 @@ struct FountypeApp: App {
             }
         }
 
+        #if os(macOS)
         // Standard macOS native Settings window (⌘,)
         Settings {
             SettingsView()
@@ -133,5 +156,6 @@ struct FountypeApp: App {
             }
         }
         .menuBarExtraStyle(.window)
+        #endif
     }
 }

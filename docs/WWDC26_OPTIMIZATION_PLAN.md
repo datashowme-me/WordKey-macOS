@@ -91,6 +91,10 @@
   - **改动**：基于 Apple `Testing` 框架覆盖 `MasteryEngine`、`RetentionEngine`、`DictionaryEngine`、`FingerMap`、`SpotlightIndexer`、`OnDeviceIntelligence` 与儿童安全默认策略，共 10 项单元测试。
   - **涉及文件**：`Package.swift`、`Tests/FountypeTests/FountypeEngineTests.swift`、`scripts/run_tests.sh`
   - **验收标准**：`./scripts/run_tests.sh` 10/10 全部通过。
+- [x] **4.6 Release 模式性能基准压测与 5 项核心热点优化**
+  - **改动**：新增 `./scripts/benchmark.sh`（Release `-O` 全链路压测）；优化 `AppStore`（`orderedWords` 施瓦茨变换+版本号缓存、`deckProgress` 单遍聚合缓存、`dueWords`/`streakSummary`/`masteryDashboard`/生词本 O(1) 哈希集合缓存、空闲自动停转 `clockTimer`）；优化 `DictionaryEngine`（全 UTF-8 零正则词头校验、零正则词性拆解与文章分词）；优化 `SoundManager`（`AVAudioEngine` 懒启动 + 8 秒空闲自动休眠、锁保护 `pcmBuffers`、`bestSystemVoice` 缓存）；优化 `PersistenceStore`（紧凑 JSON 体积减少 30% + `FOUNTYPE_STATE_DIR` 测试隔离）；优化 `MenuBarBurstView`（移除空转 `Timer.publish`，改用条件 `.task(id:)`）。
+  - **实测对比（Release arm64）**：`Oxford5000` 冷加载 `95.96 ms -> 31.31 ms`；15 套词库冷加载 `464.02 ms -> 162.19 ms`；5,000 词 A-Z 按键热路径 P50 `231.75 ms -> 0.002 ms`（Max `275.56 ms -> 0.290 ms`）；5,000 词乱序按键 P50 `13.13 ms -> 0.002 ms`；15 词库进度渲染 `35.54 ms -> 0.320 ms`；总压测耗时 `50.34 s -> 0.275 s`。
+  - **涉及文件**：`Sources/Fountype/ViewModels/AppStore.swift`、`Sources/Fountype/Engines/DictionaryEngine.swift`、`Sources/Fountype/Engines/SoundManager.swift`、`Sources/Fountype/Engines/PersistenceStore.swift`、`Sources/Fountype/Views/MenuBarBurstView.swift`、`Tests/FountypeTests/FountypePerformanceBenchmarkTests.swift`、`scripts/benchmark.sh`
 
 ---
 

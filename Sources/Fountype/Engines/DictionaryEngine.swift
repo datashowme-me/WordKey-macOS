@@ -122,7 +122,7 @@ final class DictionaryEngine {
 
         DispatchQueue.global(qos: .utility).async { [weak self] in
             _ = try? self?.loadOfficialDictionarySync(dictId: "coder")
-            _ = try? self?.loadOfficialDictionarySync(dictId: "cet4")
+            _ = try? self?.loadOfficialDictionarySync(dictId: "general_3000")
         }
     }
 
@@ -162,11 +162,7 @@ final class DictionaryEngine {
         var newIndexEntries: [String: OfficialCatalog.CoreEntry] = [:]
 
         for (idx, item) in rawList.enumerated() {
-            let rawName = (item.name ?? item.word ?? "")
-                .trimmingCharacters(in: .whitespacesAndNewlines)
-                .replacingOccurrences(of: "\\s+", with: " ", options: .regularExpression)
-            guard !rawName.isEmpty,
-                  rawName.range(of: "^[a-zA-Z][a-zA-Z\\s'-]*$", options: .regularExpression) != nil else {
+            guard let rawName = Self.normalizeValidAsciiWord(item.name ?? item.word ?? "") else {
                 continue
             }
 
@@ -303,21 +299,36 @@ final class DictionaryEngine {
         var totalTokens = 0
         var order = 0
 
-        let regex = try? NSRegularExpression(pattern: "[a-zA-Z]{2,}")
         for sentence in sentences {
-            let ns = sentence as NSString
-            let matches = regex?.matches(in: sentence, range: NSRange(location: 0, length: ns.length)) ?? []
-            for m in matches {
-                let token = ns.substring(with: m.range).lowercased()
-                totalTokens += 1
-                if token.count < minLength || Self.stopWords.contains(token) { continue }
-                if var existing = seen[token] {
-                    existing.count += 1
-                    seen[token] = existing
-                } else {
-                    seen[token] = SeenInfo(sentence: sentence, count: 1, order: order)
-                    order += 1
+            var tokenBytes: [UInt8] = []
+            tokenBytes.reserveCapacity(16)
+            let flushToken = {
+                if tokenBytes.count >= 2 {
+                    let token = String(decoding: tokenBytes, as: UTF8.self)
+                    totalTokens += 1
+                    if token.count >= minLength && !Self.stopWords.contains(token) {
+                        if var existing = seen[token] {
+                            existing.count += 1
+                            seen[token] = existing
+                        } else {
+                            seen[token] = SeenInfo(sentence: sentence, count: 1, order: order)
+                            order += 1
+                        }
+                    }
                 }
+                tokenBytes.removeAll(keepingCapacity: true)
+            }
+            for b in sentence.utf8 {
+                if b >= 65 && b <= 90 { // A-Z -> a-z
+                    tokenBytes.append(b + 32)
+                } else if b >= 97 && b <= 122 { // a-z
+                    tokenBytes.append(b)
+                } else if !tokenBytes.isEmpty {
+                    flushToken()
+                }
+            }
+            if !tokenBytes.isEmpty {
+                flushToken()
             }
         }
 
@@ -445,21 +456,94 @@ final class DictionaryEngine {
         return ("", cleaned.isEmpty ? fallback : String(cleaned.prefix(140)))
     }
 
+    /// Fast single-pass UTF-8 validator & whitespace normalizer for English dictionary headwords.
+    /// Equivalent to trimming, collapsing `\\s+` to `" "`, and matching `^[a-zA-Z][a-zA-Z\\s'-]*$`.
+    private static func normalizeValidAsciiWord(_ raw: String) -> String? {
+        let utf8 = raw.utf8
+        guard !utf8.isEmpty else { return nil }
+        var out: [UInt8] = []
+        out.reserveCapacity(utf8.count)
+        var pendingSpace = false
+
+        for b in utf8 {
+            let isWhitespace = (b == 32 || b == 9 || b == 10 || b == 13)
+            if isWhitespace {
+                if !out.isEmpty { pendingSpace = true }
+                continue
+            }
+            let isAlpha = (b >= 65 && b <= 90) || (b >= 97 && b <= 122)
+            if out.isEmpty {
+                guard isAlpha else { return nil }
+                out.append(b)
+            } else {
+                guard isAlpha || b == 39 || b == 45 else { return nil } // ' or -
+                if pendingSpace {
+                    out.append(32)
+                    pendingSpace = false
+                }
+                out.append(b)
+            }
+        }
+        guard !out.isEmpty else { return nil }
+        return String(decoding: out, as: UTF8.self)
+    }
+
     private static func formatPhonetic(_ raw: String) -> String {
         let cleaned = raw.trimmingCharacters(in: CharacterSet(charactersIn: "[]/ \t\n"))
         return cleaned.isEmpty ? "" : "[\(cleaned)]"
     }
 
+    /// Zero-regex fast-path equivalent to `^([a-z]{1,4}\\.(?:/[a-z]{1,4}\\.)*)\\s*` (case-insensitive).
     private static func extractPosAndMeaning(_ raw: String) -> (pos: String, meaning: String) {
-        guard let regex = try? NSRegularExpression(pattern: "^([a-z]{1,4}\\.(?:/[a-z]{1,4}\\.)*)\\s*", options: [.caseInsensitive]) else {
+        let utf8 = raw.utf8
+        var idx = utf8.startIndex
+        var lastValidEnd: String.UTF8View.Index? = nil
+
+        func isAsciiLetter(_ b: UInt8) -> Bool {
+            (b >= 65 && b <= 90) || (b >= 97 && b <= 122)
+        }
+
+        // First segment: [a-zA-Z]{1,4}\.
+        var letters = 0
+        while idx < utf8.endIndex && letters < 4 && isAsciiLetter(utf8[idx]) {
+            idx = utf8.index(after: idx)
+            letters += 1
+        }
+        guard letters >= 1, idx < utf8.endIndex, utf8[idx] == 46 else { // '.'
             return ("", raw)
         }
-        let ns = raw as NSString
-        if let match = regex.firstMatch(in: raw, range: NSRange(location: 0, length: ns.length)) {
-            let pos = ns.substring(with: match.range(at: 1)).lowercased()
-            let rest = ns.substring(from: match.range.upperBound).trimmingCharacters(in: .whitespacesAndNewlines)
-            return (pos, rest.isEmpty ? raw : rest)
+        idx = utf8.index(after: idx)
+        lastValidEnd = idx
+
+        // Optional repeated segments: /[a-zA-Z]{1,4}\.
+        while idx < utf8.endIndex && utf8[idx] == 47 { // '/'
+            let slashNext = utf8.index(after: idx)
+            var scan = slashNext
+            var segLetters = 0
+            while scan < utf8.endIndex && segLetters < 4 && isAsciiLetter(utf8[scan]) {
+                scan = utf8.index(after: scan)
+                segLetters += 1
+            }
+            if segLetters >= 1, scan < utf8.endIndex, utf8[scan] == 46 {
+                idx = utf8.index(after: scan)
+                lastValidEnd = idx
+            } else {
+                break
+            }
         }
-        return ("", raw)
+
+        guard let posEnd = lastValidEnd else { return ("", raw) }
+        let pos = String(raw[..<posEnd]).lowercased()
+        var restStart = posEnd
+        while restStart < utf8.endIndex {
+            let b = utf8[restStart]
+            if b == 32 || b == 9 || b == 10 || b == 13 {
+                restStart = utf8.index(after: restStart)
+            } else {
+                break
+            }
+        }
+        let rest = String(raw[restStart...]).trimmingCharacters(in: .whitespacesAndNewlines)
+        return (pos, rest.isEmpty ? raw : rest)
     }
 }

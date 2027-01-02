@@ -9,6 +9,10 @@ struct DataBackupSheet: View {
     @State private var parsedBackup: WordKeyBackupFile? = nil
     @State private var selectedFileName: String = ""
     @State private var parseError: String = ""
+    @State private var isExportingBackup: Bool = false
+    @State private var exportDocument: FountypeExportDocument? = nil
+    @State private var exportFilename: String = "fountype-backup.json"
+    @State private var isImportingBackup: Bool = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -72,7 +76,11 @@ struct DataBackupSheet: View {
                             Text(m.label).tag(m)
                         }
                     }
+                    #if os(macOS)
                     .pickerStyle(.radioGroup)
+                    #else
+                    .pickerStyle(.segmented)
+                    #endif
 
                     if !parseError.isEmpty {
                         Label(parseError, systemImage: "exclamationmark.triangle.fill")
@@ -111,31 +119,53 @@ struct DataBackupSheet: View {
             }
             .padding(20)
         }
+        #if os(macOS)
         .frame(width: 580, height: 460)
+        #endif
+        .fileExporter(
+            isPresented: $isExportingBackup,
+            document: exportDocument,
+            contentType: .json,
+            defaultFilename: exportFilename
+        ) { result in
+            if case .success = result {
+                store.showToast("已成功导出备份文件 \(exportFilename)")
+            }
+        }
+        .fileImporter(
+            isPresented: $isImportingBackup,
+            allowedContentTypes: [.json],
+            allowsMultipleSelection: false
+        ) { result in
+            if case .success(let urls) = result, let url = urls.first {
+                loadBackup(from: url)
+            }
+        }
     }
 
     private func exportBackupJSON() {
         let backup = RetentionEngine.buildBackupFile(payload: store.currentBackupPayload)
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        guard let data = try? encoder.encode(backup),
-              let json = String(data: data, encoding: .utf8) else {
+        guard let data = try? encoder.encode(backup) else {
             store.showToast("备份序列化失败")
             return
         }
-        let filename = "fountype-backup-\(RetentionEngine.localDateKey()).json"
-        if PersistenceStore.saveTextWithPanel(content: json, defaultName: filename, allowedContentTypes: [.json], title: "保存 Fountype 备份") != nil {
-            store.showToast("已成功导出备份文件 \(filename)")
-        }
+        exportFilename = "fountype-backup-\(RetentionEngine.localDateKey()).json"
+        exportDocument = FountypeExportDocument(data: data)
+        isExportingBackup = true
     }
 
     private func chooseBackupFile() {
-        guard let url = PersistenceStore.openFileWithPanel(allowedContentTypes: [.json], title: "选择 Fountype / WordKey JSON 备份文件") else {
-            return
-        }
+        isImportingBackup = true
+    }
+
+    private func loadBackup(from url: URL) {
         selectedFileName = url.lastPathComponent
         Task {
             let result: Result<WordKeyBackupFile, Error> = await Task.detached(priority: .userInitiated) {
+                let accessed = url.startAccessingSecurityScopedResource()
+                defer { if accessed { url.stopAccessingSecurityScopedResource() } }
                 do {
                     let data = try Data(contentsOf: url)
                     let decoded = try JSONDecoder().decode(WordKeyBackupFile.self, from: data)

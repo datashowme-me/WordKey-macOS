@@ -15,6 +15,7 @@ struct ExtractorView: View {
     @State private var totalTokens: Int = 0
     @State private var statusFilter: ExtractStatusFilter = .all
     @State private var lookedUpWord: WordItem? = nil
+    @State private var isImportingTextFile: Bool = false
 
     enum ExtractStatusFilter: String, CaseIterable {
         case all = "全部"
@@ -205,7 +206,7 @@ struct ExtractorView: View {
                             .foregroundStyle(WKTheme.muted(scheme))
                         Spacer()
                         Button {
-                            SoundManager.shared.speakWord(looked.word, accent: store.settings.accent, rate: store.settings.audioRate, useOnlineVoice: store.settings.useOnlineVoice)
+                            SoundManager.shared.speakWord(looked.word, accent: store.settings.accent, rate: store.settings.audioRate)
                         } label: {
                             Image(systemName: "speaker.wave.2.fill").foregroundStyle(WKTheme.accent(scheme))
                         }
@@ -314,6 +315,15 @@ struct ExtractorView: View {
             .padding(14)
         }
         .background(WKTheme.surface(scheme))
+        .fileImporter(
+            isPresented: $isImportingTextFile,
+            allowedContentTypes: [.plainText, .text],
+            allowsMultipleSelection: false
+        ) { result in
+            if case .success(let urls) = result, let url = urls.first {
+                loadImportedTextFile(url)
+            }
+        }
     }
 
     private func runExtraction() {
@@ -328,10 +338,15 @@ struct ExtractorView: View {
     }
 
     private func importTextFile() {
-        guard let url = PersistenceStore.openFileWithPanel(allowedContentTypes: [.plainText, .text], title: "导入英文文本文件") else { return }
+        isImportingTextFile = true
+    }
+
+    private func loadImportedTextFile(_ url: URL) {
         Task {
             let content = await Task.detached(priority: .userInitiated) {
-                try? String(contentsOf: url, encoding: .utf8)
+                let accessed = url.startAccessingSecurityScopedResource()
+                defer { if accessed { url.stopAccessingSecurityScopedResource() } }
+                return try? String(contentsOf: url, encoding: .utf8)
             }.value
             if let content {
                 customTitle = url.deletingPathExtension().lastPathComponent

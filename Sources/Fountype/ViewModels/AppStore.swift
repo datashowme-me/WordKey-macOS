@@ -1,7 +1,9 @@
 import Foundation
 import SwiftUI
-import AppKit
 import Observation
+#if os(macOS)
+import AppKit
+#endif
 
 @MainActor
 @Observable
@@ -38,7 +40,9 @@ final class AppStore {
         }
     }
 
-    var words: [WordItem] = OfficialCatalog.starterWords
+    var words: [WordItem] = OfficialCatalog.starterWords {
+        didSet { wordsRevision &+= 1 }
+    }
     var deckTitle: String = "Fountype 精选核心词表"
     var activeDictId: String = "starter"
     var loadingDictId: String? = nil
@@ -59,9 +63,15 @@ final class AppStore {
     var wordStartTime: Date = Date()
 
     // Persisted collections
-    var notebook: [NotebookWordItem] = []
-    var reviewEvents: [ReviewEvent] = []
-    var checkIns: [String: DailyCheckInRecord] = [:]
+    var notebook: [NotebookWordItem] = [] {
+        didSet { notebookRevision &+= 1 }
+    }
+    var reviewEvents: [ReviewEvent] = [] {
+        didSet { eventsRevision &+= 1 }
+    }
+    var checkIns: [String: DailyCheckInRecord] = [:] {
+        didSet { checkInsRevision &+= 1 }
+    }
     var badges: [BadgeItem] = OfficialCatalog.defaultBadges
     var history: [TaskProgressPoint] = []
     var totalPracticed: Int = 0
@@ -77,6 +87,7 @@ final class AppStore {
     var isDailyPlanPresented: Bool = false
     var isOnboardingPresented: Bool = false
     var isCommandPalettePresented: Bool = false
+    var isSettingsPresented: Bool = false
     var toastMessage: String = ""
     var toastActionTitle: String? = nil
     @ObservationIgnored var toastAction: (() -> Void)? = nil
@@ -84,12 +95,44 @@ final class AppStore {
 
     @ObservationIgnored private var lastDeletedEntry: (item: NotebookWordItem, index: Int)? = nil
     @ObservationIgnored private var typingStarted = false
+    @ObservationIgnored private var lastKeystrokeTime: TimeInterval = 0
     @ObservationIgnored private var pendingClockSec = 0
     @ObservationIgnored private var clockTimer: Timer?
     @ObservationIgnored private var keyEventMonitor: Any?
     @ObservationIgnored private var toastWorkItem: DispatchWorkItem?
     @ObservationIgnored private var completeWorkItem: DispatchWorkItem?
     @ObservationIgnored private var errorFlashWorkItem: DispatchWorkItem?
+
+    // Performance caches (invalidated deterministically by revision counters)
+    @ObservationIgnored private var wordsRevision: UInt64 = 0
+    @ObservationIgnored private var notebookRevision: UInt64 = 0
+    @ObservationIgnored private var eventsRevision: UInt64 = 0
+    @ObservationIgnored private var checkInsRevision: UInt64 = 0
+
+    private struct OrderedWordsCacheKey: Equatable {
+        let wordsRev: UInt64
+        let order: WordOrderMode
+        let seed: UInt64
+        let isReview: Bool
+    }
+    @ObservationIgnored private var cachedOrderedKey: OrderedWordsCacheKey?
+    @ObservationIgnored private var cachedOrderedWords: [WordItem] = []
+
+    @ObservationIgnored private var cachedNotebookLookupRev: UInt64 = .max
+    @ObservationIgnored private var cachedNotebookWordSet: Set<String> = []
+    @ObservationIgnored private var cachedNotebookLemmaSet: Set<String> = []
+
+    @ObservationIgnored private var cachedDueKey: (rev: UInt64, day: String)?
+    @ObservationIgnored private var cachedDueWords: [NotebookWordItem] = []
+
+    @ObservationIgnored private var cachedStreakKey: (rev: UInt64, day: String)?
+    @ObservationIgnored private var cachedStreakSummary: StreakSummary?
+
+    @ObservationIgnored private var cachedDashboardKey: (nb: UInt64, ev: UInt64, ci: UInt64, day: String)?
+    @ObservationIgnored private var cachedDashboard: MasteryDashboard?
+
+    @ObservationIgnored private var cachedDeckProgressKey: (nb: UInt64, ev: UInt64, day: String)?
+    @ObservationIgnored private var cachedDeckProgressMap: [String: (practiced: Int, due: Int, percent: Double)] = [:]
 
     init() {
         let loaded = PersistenceStore.shared.load()
@@ -131,21 +174,25 @@ final class AppStore {
             }
         }
 
-        startClockTimer()
+        #if os(macOS)
         installKeyboardMonitor()
+        #endif
         FountypeIntentRouter.shared.attach(self)
         SpotlightIndexer.shared.reindexAll(self.notebook)
     }
 
     deinit {
         clockTimer?.invalidate()
+        #if os(macOS)
         if let monitor = keyEventMonitor {
             NSEvent.removeMonitor(monitor)
         }
+        #endif
     }
 
     // MARK: - Reliable Native macOS Keystroke Capture (works even under Chinese IME)
 
+    #if os(macOS)
     private static let ansiKeyCodeMap: [UInt16: Character] = [
         0: "a", 1: "s", 2: "d", 3: "f", 4: "h", 5: "g", 6: "z", 7: "x", 8: "c", 9: "v",
         11: "b", 12: "q", 13: "w", 14: "e", 15: "r", 16: "y", 17: "t",
@@ -224,11 +271,20 @@ final class AppStore {
             return event
         }
     }
+    #endif
 
     // MARK: - Computed Properties
 
     var isAnySheetOpen: Bool {
-        isWorksheetPresented || isBackupPresented || isDailyPlanPresented || isOnboardingPresented || isCommandPalettePresented
+        isWorksheetPresented || isBackupPresented || isDailyPlanPresented || isOnboardingPresented || isCommandPalettePresented || isSettingsPresented
+    }
+
+    var preferredColorScheme: ColorScheme? {
+        switch settings.theme {
+        case .system: return nil
+        case .light: return .light
+        case .dark: return .dark
+        }
     }
 
     var shouldShowProfileBanner: Bool {
@@ -278,53 +334,144 @@ final class AppStore {
     }
 
     func deckProgress(for dictId: String) -> (practiced: Int, due: Int, percent: Double) {
-        guard let meta = OfficialCatalog.dictionaries.first(where: { $0.id == dictId }) else {
-            return (0, 0, 0)
+        // Touch observed collections so SwiftUI tracks updates
+        _ = notebook.count
+        _ = reviewEvents.count
+
+        let todayKey = RetentionEngine.localDateKey()
+        if let key = cachedDeckProgressKey,
+           key.nb == notebookRevision,
+           key.ev == eventsRevision,
+           key.day == todayKey {
+            return cachedDeckProgressMap[dictId] ?? (0, 0, 0)
         }
-        let matching = notebook.filter {
-            $0.id.hasPrefix("\(dictId)-") ||
-            ($0.sourceTitle?.localizedCaseInsensitiveContains(meta.shortTitle) == true)
+
+        // Single-pass aggregation across all 15 official dictionaries
+        let now = Date()
+        var nbCountByDict: [String: Int] = [:]
+        var dueByDict: [String: Int] = [:]
+        var masteredByDict: [String: Int] = [:]
+        var eventLemmasByDict: [String: Set<String>] = [:]
+
+        let dicts = OfficialCatalog.dictionaries
+        let knownIds = Set(dicts.map(\.id))
+        let lowerTitles: [(id: String, lowerTitle: String)] = dicts.map { ($0.id, $0.shortTitle.lowercased()) }
+
+        for item in notebook {
+            var matchedId: String? = nil
+            if let dash = item.id.firstIndex(of: "-") {
+                let prefix = String(item.id[..<dash])
+                if knownIds.contains(prefix) {
+                    matchedId = prefix
+                }
+            }
+            if matchedId == nil, let srcLower = item.sourceTitle?.lowercased(), !srcLower.isEmpty {
+                for entry in lowerTitles where srcLower.contains(entry.lowerTitle) {
+                    matchedId = entry.id
+                    break
+                }
+            }
+            guard let mid = matchedId else { continue }
+            nbCountByDict[mid, default: 0] += 1
+            if RetentionEngine.isWordDueToday(item, now: now) {
+                dueByDict[mid, default: 0] += 1
+            }
+            if item.isMastered || item.verifiedMastered {
+                masteredByDict[mid, default: 0] += 1
+            }
         }
-        let due = matching.filter { RetentionEngine.isWordDueToday($0) }.count
-        let mastered = matching.filter { $0.isMastered || $0.verifiedMastered }.count
-        let eventsCount = Set(reviewEvents.filter { $0.wordId.hasPrefix("\(dictId)-") }.map { $0.lemma }).count
-        let practiced = max(matching.count, eventsCount)
-        let denom = max(1, meta.wordCountApprox)
-        let ratio = min(1.0, Double(max(mastered, practiced)) / Double(denom))
-        return (practiced, due, ratio)
+
+        for ev in reviewEvents {
+            if let dash = ev.wordId.firstIndex(of: "-") {
+                let prefix = String(ev.wordId[..<dash])
+                if knownIds.contains(prefix) {
+                    eventLemmasByDict[prefix, default: []].insert(ev.lemma)
+                }
+            }
+        }
+
+        var map: [String: (practiced: Int, due: Int, percent: Double)] = [:]
+        map.reserveCapacity(dicts.count)
+        for meta in dicts {
+            let id = meta.id
+            let practiced = max(nbCountByDict[id] ?? 0, eventLemmasByDict[id]?.count ?? 0)
+            let due = dueByDict[id] ?? 0
+            let mastered = masteredByDict[id] ?? 0
+            let denom = max(1, meta.wordCountApprox)
+            let ratio = min(1.0, Double(max(mastered, practiced)) / Double(denom))
+            map[id] = (practiced, due, ratio)
+        }
+
+        cachedDeckProgressMap = map
+        cachedDeckProgressKey = (notebookRevision, eventsRevision, todayKey)
+        return map[dictId] ?? (0, 0, 0)
     }
 
     var orderedWords: [WordItem] {
-        if isReviewSession || words.count <= 1 || settings.wordOrder == .default {
-            return words
+        let currentOrder = settings.wordOrder
+        let currentSeed = shuffleSeed
+        let reviewFlag = isReviewSession
+        let sourceWords = words
+
+        if reviewFlag || sourceWords.count <= 1 || currentOrder == .default {
+            return sourceWords
         }
-        switch settings.wordOrder {
+
+        let key = OrderedWordsCacheKey(
+            wordsRev: wordsRevision,
+            order: currentOrder,
+            seed: currentSeed,
+            isReview: reviewFlag
+        )
+        if cachedOrderedKey == key {
+            return cachedOrderedWords
+        }
+
+        let computed: [WordItem]
+        switch currentOrder {
         case .default:
-            return words
+            computed = sourceWords
         case .az:
-            return words.sorted { $0.word.localizedCaseInsensitiveCompare($1.word) == .orderedAscending }
+            // Schwartzian transform with ASCII/lowercased key avoids O(N log N) ICU collation overhead
+            computed = sourceWords
+                .map { ($0.word.lowercased(), $0) }
+                .sorted { $0.0 < $1.0 }
+                .map(\.1)
         case .za:
-            return words.sorted { $0.word.localizedCaseInsensitiveCompare($1.word) == .orderedDescending }
+            computed = sourceWords
+                .map { ($0.word.lowercased(), $0) }
+                .sorted { $0.0 > $1.0 }
+                .map(\.1)
         case .lengthAsc:
-            return words.sorted {
-                if $0.word.count != $1.word.count { return $0.word.count < $1.word.count }
-                return $0.word.localizedCaseInsensitiveCompare($1.word) == .orderedAscending
-            }
+            computed = sourceWords
+                .map { ($0.word.count, $0.word.lowercased(), $0) }
+                .sorted { a, b in
+                    if a.0 != b.0 { return a.0 < b.0 }
+                    return a.1 < b.1
+                }
+                .map(\.2)
         case .lengthDesc:
-            return words.sorted {
-                if $0.word.count != $1.word.count { return $0.word.count > $1.word.count }
-                return $0.word.localizedCaseInsensitiveCompare($1.word) == .orderedAscending
-            }
+            computed = sourceWords
+                .map { ($0.word.count, $0.word.lowercased(), $0) }
+                .sorted { a, b in
+                    if a.0 != b.0 { return a.0 > b.0 }
+                    return a.1 < b.1
+                }
+                .map(\.2)
         case .shuffle:
-            var copy = words
-            var state = shuffleSeed &* 6364136223846793005 &+ 1442695040888963407
+            var copy = sourceWords
+            var state = currentSeed &* 6364136223846793005 &+ 1442695040888963407
             for i in stride(from: copy.count - 1, through: 1, by: -1) {
                 state = state &* 6364136223846793005 &+ 1442695040888963407
                 let j = Int(state % UInt64(i + 1))
                 copy.swapAt(i, j)
             }
-            return copy
+            computed = copy
         }
+
+        cachedOrderedWords = computed
+        cachedOrderedKey = key
+        return computed
     }
 
     var taskSize: Int { max(5, min(100, settings.taskSize)) }
@@ -370,15 +517,46 @@ final class AppStore {
     }
 
     var dueWords: [NotebookWordItem] {
-        RetentionEngine.dueReviewQueue(from: notebook)
+        _ = notebook.count
+        let day = RetentionEngine.localDateKey()
+        if let key = cachedDueKey, key.rev == notebookRevision, key.day == day {
+            return cachedDueWords
+        }
+        let result = RetentionEngine.dueReviewQueue(from: notebook)
+        cachedDueWords = result
+        cachedDueKey = (notebookRevision, day)
+        return result
     }
 
     var streakSummary: StreakSummary {
-        RetentionEngine.computeStreakSummary(checkIns: checkIns)
+        _ = checkIns.count
+        let day = RetentionEngine.localDateKey()
+        if let key = cachedStreakKey, key.rev == checkInsRevision, key.day == day, let cached = cachedStreakSummary {
+            return cached
+        }
+        let result = RetentionEngine.computeStreakSummary(checkIns: checkIns)
+        cachedStreakSummary = result
+        cachedStreakKey = (checkInsRevision, day)
+        return result
     }
 
     var masteryDashboard: MasteryDashboard {
-        MasteryEngine.computeDashboard(notebook: notebook, reviewEvents: reviewEvents, checkIns: checkIns)
+        _ = notebook.count
+        _ = reviewEvents.count
+        _ = checkIns.count
+        let day = RetentionEngine.localDateKey()
+        if let key = cachedDashboardKey,
+           key.nb == notebookRevision,
+           key.ev == eventsRevision,
+           key.ci == checkInsRevision,
+           key.day == day,
+           let cached = cachedDashboard {
+            return cached
+        }
+        let result = MasteryEngine.computeDashboard(notebook: notebook, reviewEvents: reviewEvents, checkIns: checkIns)
+        cachedDashboard = result
+        cachedDashboardKey = (notebookRevision, eventsRevision, checkInsRevision, day)
+        return result
     }
 
     var todayPracticedCount: Int {
@@ -386,16 +564,31 @@ final class AppStore {
     }
 
     func isSavedInNotebook(_ word: WordItem) -> Bool {
-        let target = word.word.lowercased()
-        let lemma = MasteryEngine.normalizeLemma(target)
-        return notebook.contains {
-            $0.word.lowercased() == target || (lemma.count >= 3 && $0.lemma.lowercased() == lemma)
+        _ = notebook.count
+        if cachedNotebookLookupRev != notebookRevision {
+            var wordsSet: Set<String> = []
+            var lemmasSet: Set<String> = []
+            wordsSet.reserveCapacity(notebook.count)
+            lemmasSet.reserveCapacity(notebook.count)
+            for item in notebook {
+                wordsSet.insert(item.word.lowercased())
+                let l = item.lemma.lowercased()
+                if l.count >= 3 { lemmasSet.insert(l) }
+            }
+            cachedNotebookWordSet = wordsSet
+            cachedNotebookLemmaSet = lemmasSet
+            cachedNotebookLookupRev = notebookRevision
         }
+        let target = word.word.lowercased()
+        if cachedNotebookWordSet.contains(target) { return true }
+        let lemma = MasteryEngine.normalizeLemma(target)
+        return lemma.count >= 3 && cachedNotebookLemmaSet.contains(lemma)
     }
 
     // MARK: - Appearance & Persistence
 
     func applyAppearance() {
+        #if os(macOS)
         switch settings.theme {
         case .system:
             NSApp?.appearance = nil
@@ -404,6 +597,7 @@ final class AppStore {
         case .dark:
             NSApp?.appearance = NSAppearance(named: .darkAqua)
         }
+        #endif
     }
 
     func toggleTheme() {
@@ -458,12 +652,21 @@ final class AppStore {
         action?()
     }
 
-    // MARK: - Session Timer
+    // MARK: - Session Timer (Energy-efficient: runs only while actively typing, auto-pauses on idle)
 
-    private func startClockTimer() {
-        clockTimer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { [weak self] _ in
+    private func ensureClockTimerRunning() {
+        guard clockTimer == nil else { return }
+        let timer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { [weak self] _ in
             Task { @MainActor [weak self] in
-                guard let self, self.typingStarted, self.activeSection == .practice, !self.isAnySheetOpen else { return }
+                guard let self else { return }
+                let idleSec = Date().timeIntervalSinceReferenceDate - self.lastKeystrokeTime
+                guard self.typingStarted,
+                      self.activeSection == .practice,
+                      !self.isAnySheetOpen,
+                      idleSec <= 15.0 else {
+                    self.pauseClockTimer()
+                    return
+                }
                 self.stats.elapsedSeconds += 1
                 let mins = max(Double(self.stats.elapsedSeconds) / 60.0, 0.05)
                 self.stats.wpm = Int(round(Double(self.stats.correctKeystrokes) / 5.0 / mins))
@@ -474,6 +677,18 @@ final class AppStore {
                     self.recordDailyProgress(elapsedSeconds: flush)
                 }
             }
+        }
+        timer.tolerance = 0.25
+        clockTimer = timer
+    }
+
+    private func pauseClockTimer() {
+        clockTimer?.invalidate()
+        clockTimer = nil
+        if pendingClockSec > 0 {
+            let flush = pendingClockSec
+            pendingClockSec = 0
+            recordDailyProgress(elapsedSeconds: flush)
         }
     }
 
@@ -505,7 +720,6 @@ final class AppStore {
             loadingDictId = nil
             if switchToPractice { activeSection = .practice }
             resetTypingForCurrentWord(autoSpeak: !silent)
-            preloadUpcomingWords()
             persistState()
             if !silent {
                 showToast("已载入离线词库「\(result.meta.shortTitle)」（\(result.words.count) 词）")
@@ -656,20 +870,9 @@ final class AppStore {
         peekMeaningInDictation = false
         wordStartTime = Date()
 
-        preloadUpcomingWords()
         if autoSpeak, currentWord != nil, (settings.autoPlayAudio || practiceMode == .dictation), activeSection == .practice, !isAnySheetOpen {
             playCurrentWordAudio()
         }
-    }
-
-    func preloadUpcomingWords() {
-        guard settings.useOnlineVoice else { return }
-        let list = orderedWords
-        guard !list.isEmpty else { return }
-        let start = safeGlobalIndex
-        let end = min(start + 5, list.count)
-        let upcoming = list[start..<end].map { $0.word }
-        SoundManager.shared.preloadWords(upcoming, accent: settings.accent)
     }
 
     func playCurrentWordAudio() {
@@ -678,8 +881,7 @@ final class AppStore {
             w.word,
             accent: settings.accent,
             rate: settings.audioRate,
-            repeatCount: settings.audioRepeat,
-            useOnlineVoice: settings.useOnlineVoice
+            repeatCount: settings.audioRepeat
         )
     }
 
@@ -712,6 +914,8 @@ final class AppStore {
         guard typedLength < chars.count else { return }
 
         typingStarted = true
+        lastKeystrokeTime = Date().timeIntervalSinceReferenceDate
+        ensureClockTimerRunning()
         lastPressedKey = String(char).lowercased()
 
         let expected = chars[typedLength]

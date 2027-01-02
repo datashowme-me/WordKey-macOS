@@ -83,32 +83,34 @@ struct CheckReviewSummaryIntent: AppIntent {
 
 /// AppIntent 3: Open a specific offline dictionary directly in Fountype.
 enum DictionaryChoice: String, AppEnum {
-    case shenzhenPrimary = "shenzhen_primary"
-    case pepPrimary = "pep_primary"
-    case pepJunior = "pep_junior"
-    case pepSenior = "pep_senior"
+    case elementaryCore = "elementary_core"
+    case primaryFoundation = "primary_foundation"
+    case juniorCore = "junior_core"
+    case seniorCore = "senior_core"
+    case general3000 = "general_3000"
+    case general5000 = "general_5000"
+    case universityBasic = "university_basic"
+    case universityAdvanced = "university_advanced"
+    case postgradCore = "postgrad_core"
+    case academicA = "academic_a"
+    case academicB = "academic_b"
     case coder = "coder"
-    case cet4 = "cet4"
-    case cet6 = "cet6"
-    case ielts = "ielts"
-    case toefl = "toefl"
-    case kaoyan = "kaoyan"
-    case oxford5000 = "oxford5000"
 
     static var typeDisplayRepresentation: TypeDisplayRepresentation = "离线词库"
 
     static var caseDisplayRepresentations: [DictionaryChoice: DisplayRepresentation] = [
-        .shenzhenPrimary: "沪教牛津版小学 1–6 年级",
-        .pepPrimary: "人教版 PEP 小学 3–6 年级",
-        .pepJunior: "人教版初中 7–9 年级",
-        .pepSenior: "人教版高中 必修+选修",
+        .elementaryCore: "少儿启蒙高频 (1,000 词)",
+        .primaryFoundation: "小学核心基础 (1,500 词)",
+        .juniorCore: "初中核心词库",
+        .seniorCore: "高中核心进阶",
+        .general3000: "高频核心 3000 词",
+        .general5000: "进阶核心 5000 词",
+        .universityBasic: "大学英语基础高频",
+        .universityAdvanced: "大学英语进阶高频",
+        .postgradCore: "研考核心词库",
+        .academicA: "学术高频词库 A",
+        .academicB: "学术进阶词库 B",
         .coder: "程序员与计算机专业英语",
-        .cet4: "CET-4 大学英语四级",
-        .cet6: "CET-6 大学英语六级",
-        .ielts: "IELTS 雅思核心词汇",
-        .toefl: "TOEFL 托福学术词汇",
-        .kaoyan: "考研英语 2024 核心词汇",
-        .oxford5000: "Oxford 5000 核心词库",
     ]
 }
 

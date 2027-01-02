@@ -1,5 +1,7 @@
 import SwiftUI
+#if os(macOS)
 import AppKit
+#endif
 
 struct SettingsView: View {
     @Environment(AppStore.self) private var store
@@ -18,11 +20,10 @@ struct SettingsView: View {
                     }
                 }
 
-                Toggle("切词自动播放发音", isOn: $bindableStore.settings.autoPlayAudio)
-                Toggle("优先使用在线真人词典语音（离线自动切 macOS 系统语音）", isOn: $bindableStore.settings.useOnlineVoice)
+                Toggle("切词自动播放离线语音", isOn: $bindableStore.settings.autoPlayAudio)
 
                 HStack {
-                    Text("离线系统语音")
+                    Text("系统离线发音引擎")
                     Spacer()
                     Text(SoundManager.activeOfflineVoiceLabel(for: store.settings.accent))
                         .font(.caption)
@@ -39,7 +40,7 @@ struct SettingsView: View {
                     Text("2 遍").tag(2)
                 }
 
-                Toggle("启用真实机械键盘轴体音效", isOn: $bindableStore.settings.keySound)
+                Toggle("启用原创合成机械轴体音效", isOn: $bindableStore.settings.keySound)
 
                 if store.settings.keySound {
                     Picker("轴体音色", selection: $bindableStore.settings.keySoundProfile) {
@@ -79,10 +80,14 @@ struct SettingsView: View {
                     Spacer()
                     Button("打开双模式对比页") {
                         store.isOnboardingPresented = true
+                        #if os(macOS)
                         for w in NSApp.windows where w.canBecomeMain {
                             w.makeKeyAndOrderFront(nil)
                             break
                         }
+                        #else
+                        store.isSettingsPresented = false
+                        #endif
                     }
                     .buttonStyle(.bordered)
                     .controlSize(.small)
@@ -192,11 +197,13 @@ struct SettingsView: View {
                             .textSelection(.enabled)
                     }
                     Spacer()
+                    #if os(macOS)
                     Button("在 Finder 中打开") {
                         NSWorkspace.shared.open(PersistenceStore.shared.appSupportDirectory)
                     }
                     .buttonStyle(.bordered)
                     .controlSize(.small)
+                    #endif
                 }
 
                 HStack {
@@ -213,10 +220,14 @@ struct SettingsView: View {
 
                     Button("备份与恢复") {
                         store.isBackupPresented = true
+                        #if os(macOS)
                         for w in NSApp.windows where w.canBecomeMain {
                             w.makeKeyAndOrderFront(nil)
                             break
                         }
+                        #else
+                        store.isSettingsPresented = false
+                        #endif
                     }
                     .buttonStyle(.bordered)
                     .controlSize(.small)
@@ -224,7 +235,9 @@ struct SettingsView: View {
             }
         }
         .formStyle(.grouped)
+        #if os(macOS)
         .frame(width: 580, height: 600)
+        #endif
     }
 
     private func runByokTest() {

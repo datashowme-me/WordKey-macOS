@@ -1,5 +1,9 @@
 import SwiftUI
+#if os(macOS)
 import AppKit
+#elseif canImport(UIKit)
+import UIKit
+#endif
 
 /// Concept Board Screen 10: A4WorksheetSheet · Split Live A4 Paper Preview + Inspector Options
 struct A4WorksheetSheet: View {
@@ -284,6 +288,7 @@ struct A4WorksheetSheet: View {
 
     @MainActor
     private func printWorksheet() {
+        #if os(macOS)
         let printView = NSHostingView(
             rootView: printableA4Paper
                 .padding(30)
@@ -307,5 +312,38 @@ struct A4WorksheetSheet: View {
         op.showsPrintPanel = true
         op.showsProgressPanel = true
         op.run()
+        #elseif canImport(UIKit)
+        let pageRect = CGRect(x: 0, y: 0, width: 595, height: 842)
+        let renderer = ImageRenderer(
+            content: printableA4Paper
+                .padding(24)
+                .frame(width: 550)
+                .background(Color.white)
+                .environment(\.colorScheme, .light)
+        )
+        renderer.scale = 2.0
+        let pdfData = NSMutableData()
+        UIGraphicsBeginPDFContextToData(pdfData, pageRect, nil)
+        UIGraphicsBeginPDFPage()
+        if let ctx = UIGraphicsGetCurrentContext() {
+            renderer.render { size, renderFn in
+                let scale = min((pageRect.width - 44) / max(1, size.width), (pageRect.height - 44) / max(1, size.height))
+                ctx.saveGState()
+                ctx.translateBy(x: 22, y: 22)
+                ctx.scaleBy(x: scale, y: scale)
+                renderFn(ctx)
+                ctx.restoreGState()
+            }
+        }
+        UIGraphicsEndPDFContext()
+
+        let controller = UIPrintInteractionController.shared
+        let info = UIPrintInfo(dictionary: nil)
+        info.jobName = "Fountype A4 默写单"
+        info.outputType = .grayscale
+        controller.printInfo = info
+        controller.printingItem = pdfData as Data
+        controller.present(animated: true)
+        #endif
     }
 }

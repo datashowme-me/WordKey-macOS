@@ -3,154 +3,124 @@ import Foundation
 enum OfficialCatalog {
     static let dictionaries: [DictionaryMeta] = [
         DictionaryMeta(
-            id: "shenzhen_primary",
-            title: "沪教牛津版小学英语 1–6 年级全册",
-            shortTitle: "沪教牛津版小学 1–6 年级",
-            category: "小学同步",
-            filename: "shenzhen_primary_1_6.json",
-            wordCountApprox: 1369,
-            sizeLabel: "380 KB",
-            description: "覆盖上海教育出版社《牛津英语 (Oxford English)》一年级上至六年级下共 12 册核心单词与短语，含自然拼读音节、美/英音标、例句与同步双语短文。"
-        ),
-        DictionaryMeta(
-            id: "us_sight_words",
-            title: "美国小学 K–5 完整核心词库 (Dolch + Fry 1000 · 词句文)",
-            shortTitle: "美国小学 K–5 核心",
+            id: "elementary_core",
+            title: "少儿启蒙高频词汇 (1,000 词 · 音节与短文)",
+            shortTitle: "少儿启蒙高频",
             category: "少儿启蒙",
-            filename: "us_sight_words.json",
-            wordCountApprox: 2200,
-            sizeLabel: "782 KB",
-            description: "对标美国小学 K–5 年级课标与《美国儿童标准单词手册》，完整涵盖 Dolch + Fry 1000 视觉词及 K–G5 学科与阅读核心词共 2,200 词，配备音标、例句、音节与双语同步短文。"
+            filename: "elementary_core.json",
+            wordCountApprox: 1000,
+            sizeLabel: "160 KB",
+            description: "精选现代英语最高频启蒙日常词汇，已过滤少儿不宜词条，配备音标、自然拼读音节拆分与原创双语短文。"
         ),
         DictionaryMeta(
-            id: "pep_primary",
-            title: "人教版 PEP 小学英语 3–6 年级全册 (8 册 · 词句文)",
-            shortTitle: "人教版 PEP 小学 3–6 年级",
-            category: "小学同步",
-            filename: "pep_primary_3_6.json",
-            wordCountApprox: 811,
-            sizeLabel: "275 KB",
-            description: "覆盖人民教育出版社 PEP 小学英语三年级上至六年级下共 8 册同步核心词汇，含音节拆分、美/英音标、双语例句与主题同步短文。"
+            id: "primary_foundation",
+            title: "小学核心基础词库 (1,500 词 · 音节与短文)",
+            shortTitle: "小学核心基础",
+            category: "小学基础",
+            filename: "primary_foundation.json",
+            wordCountApprox: 1500,
+            sizeLabel: "231 KB",
+            description: "涵盖小学全阶段常见基础英语词汇，含自然拼读音节、国际音标、精简释义与主题双语短文。"
         ),
         DictionaryMeta(
-            id: "pep_junior",
-            title: "人教版初中英语 7–9 年级全册 (5 册 · 词句文)",
-            shortTitle: "人教版初中 7–9 年级",
-            category: "初高中同步",
-            filename: "pep_junior_7_9.json",
-            wordCountApprox: 2187,
-            sizeLabel: "802 KB",
-            description: "覆盖人民教育出版社 Go for it! 初中英语七年级上至九年级全一册共 5 册核心词汇与高频短语，配备双语例句、美/英音标、音节拆分与分册主题短文。"
+            id: "junior_core",
+            title: "初中核心高频词库 (1,546 词 · 音节与短文)",
+            shortTitle: "初中核心词库",
+            category: "初高中阶段",
+            filename: "junior_core.json",
+            wordCountApprox: 1546,
+            sizeLabel: "238 KB",
+            description: "覆盖初中阶段高频核心词汇，按现代语料词频排序，配备音标、音节与语境阅读短文。"
         ),
         DictionaryMeta(
-            id: "pep_senior",
-            title: "人教版高中英语 必修 1–5 & 选修 6–11 全册 (11 册 · 词句文)",
-            shortTitle: "人教版高中 必修+选修",
-            category: "初高中同步",
-            filename: "pep_senior_1_11.json",
-            wordCountApprox: 3422,
-            sizeLabel: "1.3 MB",
-            description: "覆盖人民教育出版社高中英语必修 1–5 及选修 6–11 全 11 册同步词汇与高考高频短语，配备双语例句、音标、音节与分册同步双语短文。"
+            id: "senior_core",
+            title: "高中核心进阶词库 (3,550 词 · 音节与短文)",
+            shortTitle: "高中核心进阶",
+            category: "初高中阶段",
+            filename: "senior_core.json",
+            wordCountApprox: 3550,
+            sizeLabel: "524 KB",
+            description: "覆盖高中阶段阅读与写作核心词汇，配备国际音标、音节拆分与主题双语短文。"
         ),
         DictionaryMeta(
-            id: "waiyan_primary",
-            title: "外研版新标准小学英语 3–6 年级全册 (8 册 · 词句文)",
-            shortTitle: "外研版小学 3–6 年级",
-            category: "小学同步",
-            filename: "waiyan_primary_3_6.json",
-            wordCountApprox: 936,
-            sizeLabel: "300 KB",
-            description: "覆盖外研社新标准小学英语（三年级起点）3–6 年级共 8 册核心词表，配备美/英音标、例句与同步阅读短文。"
+            id: "general_3000",
+            title: "现代英语高频核心 3000 词",
+            shortTitle: "高频核心 3000",
+            category: "分级词库",
+            filename: "general_3000.json",
+            wordCountApprox: 3000,
+            sizeLabel: "406 KB",
+            description: "按真实英语语料库（BNC）词频严格排序的最常用 3,000 词，覆盖日常阅读 85% 以上词汇量。"
         ),
         DictionaryMeta(
-            id: "raz_graded",
-            title: "RAZ 美国分级阅读核心词库 (AA–G 阶 · 词句文)",
-            shortTitle: "RAZ 分级阅读 AA–G",
-            category: "少儿启蒙",
-            filename: "raz_graded_aa_g.json",
-            wordCountApprox: 1917,
-            sizeLabel: "644 KB",
-            description: "收录美国 Reading A-Z (RAZ) 启蒙至小学流利阶段（AA 至 G 阶）高频阅读词汇，按分级编排并配备自然拼读音节、精简少儿释义、例句与语境短文。"
+            id: "general_5000",
+            title: "通用英语进阶核心 5000 词",
+            shortTitle: "进阶核心 5000",
+            category: "分级词库",
+            filename: "general_5000.json",
+            wordCountApprox: 5000,
+            sizeLabel: "621 KB",
+            description: "覆盖 B1–C1 日常与专业阅读的 5,000 个高频核心词汇，按语料使用频率由高到低编排。"
         ),
         DictionaryMeta(
-            id: "word_power_roots",
-            title: "Word Power Made Easy · 词根词源 12 主题完整版",
-            shortTitle: "Word Power 词根词源",
-            category: "词根与进阶",
-            filename: "word_power_roots.json",
-            wordCountApprox: 1727,
+            id: "university_basic",
+            title: "大学英语基础高频词库 (3,804 词)",
+            shortTitle: "大学基础高频",
+            category: "高校进阶",
+            filename: "university_basic.json",
+            wordCountApprox: 3804,
+            sizeLabel: "476 KB",
+            description: "面向大学英语基础阶段的高频核心词表，按任务分组高效推进盲打与默写。"
+        ),
+        DictionaryMeta(
+            id: "university_advanced",
+            title: "大学英语进阶高频词库 (5,345 词)",
+            shortTitle: "大学进阶高频",
+            category: "高校进阶",
+            filename: "university_advanced.json",
+            wordCountApprox: 5345,
+            sizeLabel: "658 KB",
+            description: "面向大学英语进阶阅读与写作的高频词汇全集，适合每日碎片化听写强化。"
+        ),
+        DictionaryMeta(
+            id: "postgrad_core",
+            title: "研究生英语阅读高频词库 (4,780 词)",
+            shortTitle: "研考核心词库",
+            category: "高校进阶",
+            filename: "postgrad_core.json",
+            wordCountApprox: 4780,
+            sizeLabel: "594 KB",
+            description: "面向研究生入学英语阅读与长难句精读的高频核心词表。"
+        ),
+        DictionaryMeta(
+            id: "academic_a",
+            title: "学术阅读与听力高频词库 A (4,730 词)",
+            shortTitle: "学术高频词库 A",
+            category: "学术备考",
+            filename: "academic_a.json",
+            wordCountApprox: 4730,
+            sizeLabel: "591 KB",
+            description: "适合海外学术阅读与听力训练的高频核心词汇，覆盖自然科学、教育与社会议题。"
+        ),
+        DictionaryMeta(
+            id: "academic_b",
+            title: "学术讲座与论文高频词库 B (6,500 词)",
+            shortTitle: "学术进阶词库 B",
+            category: "学术备考",
+            filename: "academic_b.json",
+            wordCountApprox: 6500,
             sizeLabel: "785 KB",
-            description: "对标经典《Word Power Made Easy》12 大主题，以拉丁/希腊词根串联 1,727 个核心词及同源词族，配备词根拆解、美/英音标、完整双语例句与主题短文。"
+            description: "适合英文原版论文、学术讲座与专业阅读的高阶学术词汇全集。"
         ),
         DictionaryMeta(
             id: "coder",
-            title: "程序员与计算机极客专业英语",
+            title: "程序员与计算机工程专业英语 (1,800 词)",
             shortTitle: "程序员词库",
             category: "开发与技术",
-            filename: "coder.json",
-            wordCountApprox: 1690,
-            sizeLabel: "165 KB",
-            description: "涵盖系统架构、网络协议、编译原理、算法与日常工程协作的高频专业词汇。"
-        ),
-        DictionaryMeta(
-            id: "cet4",
-            title: "大学英语四级核心词汇 (CET-4)",
-            shortTitle: "CET-4 四级",
-            category: "等级考试",
-            filename: "CET4_T.json",
-            wordCountApprox: 2607,
-            sizeLabel: "488 KB",
-            description: "大学英语四级考试核心必背高频词表，按任务分组高效推进。"
-        ),
-        DictionaryMeta(
-            id: "cet6",
-            title: "大学英语六级进阶词汇 (CET-6)",
-            shortTitle: "CET-6 六级",
-            category: "等级考试",
-            filename: "CET6_T.json",
-            wordCountApprox: 2345,
-            sizeLabel: "471 KB",
-            description: "大学英语六级进阶阅读与写作词汇全集，适合日常精读强化。"
-        ),
-        DictionaryMeta(
-            id: "ielts",
-            title: "雅思核心高频词汇全集 (IELTS)",
-            shortTitle: "IELTS 雅思",
-            category: "留学备考",
-            filename: "IELTS_3_T.json",
-            wordCountApprox: 3575,
-            sizeLabel: "661 KB",
-            description: "雅思学术阅读与听力高频真题核心词汇，覆盖自然科学与社会议题。"
-        ),
-        DictionaryMeta(
-            id: "toefl",
-            title: "托福学术高分必背词汇 (TOEFL)",
-            shortTitle: "TOEFL 托福",
-            category: "留学备考",
-            filename: "TOEFL_3_T.json",
-            wordCountApprox: 4264,
-            sizeLabel: "796 KB",
-            description: "托福阅读与讲座高频学术词汇，助力英文原版论文与长难句理解。"
-        ),
-        DictionaryMeta(
-            id: "kaoyan",
-            title: "考研英语必背高频词汇全集",
-            shortTitle: "考研 2024",
-            category: "升学备考",
-            filename: "KaoYan_2024.json",
-            wordCountApprox: 3728,
-            sizeLabel: "769 KB",
-            description: "考研英语大纲高频核心词表，适合每日碎片化听写巩固。"
-        ),
-        DictionaryMeta(
-            id: "oxford5000",
-            title: "牛津 5000 核心词库 (完整版)",
-            shortTitle: "Oxford 5000",
-            category: "分级词库",
-            filename: "Oxford5000.json",
-            wordCountApprox: 5000,
-            sizeLabel: "3.7 MB",
-            description: "社区整理的 Oxford 5000 进阶英语词表（来源与 GPL-3.0 许可见词库说明）。"
+            filename: "coder_mit.json",
+            wordCountApprox: 1800,
+            sizeLabel: "222 KB",
+            description: "涵盖计算机科学、系统架构、网络协议、算法与日常工程协作的高频专业术语。"
         ),
     ]
 
@@ -327,8 +297,8 @@ enum OfficialCatalog {
     static let sampleArticles: [SampleWebArticle] = [
         SampleWebArticle(
             id: "cognitive-spaced-repetition",
-            domain: "nature.com",
-            url: "https://www.nature.com/articles/s41539-024-typing-memory-consolidation",
+            domain: "fountype.app",
+            url: "https://fountype.app/samples/typing-memory-consolidation",
             category: "Cognitive Science",
             title: "Orthographic Recall and Motor Memory in Second-Language Acquisition",
             subtitle: "Empirical insights into why active keyboard dictation strengthens long-term lexical retention.",
@@ -341,8 +311,8 @@ enum OfficialCatalog {
         ),
         SampleWebArticle(
             id: "distributed-systems-latency",
-            domain: "engineering.readwise.io",
-            url: "https://engineering.readwise.io/articles/local-first-search-engines",
+            domain: "fountype.app",
+            url: "https://fountype.app/samples/local-first-search-engines",
             category: "Systems Design",
             title: "Why Local-First Indexing Outperforms Cloud Lookups for Reading Tools",
             subtitle: "Sub-millisecond dictionary queries, offline reliability, and predictable zero-cost infrastructure.",
@@ -355,9 +325,9 @@ enum OfficialCatalog {
         ),
         SampleWebArticle(
             id: "native-macos-craft",
-            domain: "developer.apple.com",
-            url: "https://developer.apple.com/design/human-interface-guidelines/designing-for-macos",
-            category: "macOS Engineering",
+            domain: "fountype.app",
+            url: "https://fountype.app/samples/native-swiftui-craft",
+            category: "Native Engineering",
             title: "Designing Resilient Native Applications with SwiftUI and Local-First Speed",
             subtitle: "How native architecture balances user privacy, deterministic performance, and tactile workflows.",
             readTime: "4 min read",

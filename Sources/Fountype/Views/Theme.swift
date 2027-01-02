@@ -123,3 +123,10 @@ extension View {
         modifier(WKCardModifier(padding: padding, cornerRadius: cornerRadius))
     }
 }
+
+#if !os(macOS)
+extension EnvironmentValues {
+    /// Cross-platform fallback so views using macOS's `appearsActive` compile cleanly on iPadOS.
+    var appearsActive: Bool { true }
+}
+#endif

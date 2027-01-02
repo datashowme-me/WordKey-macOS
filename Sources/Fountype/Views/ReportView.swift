@@ -7,6 +7,10 @@ struct ReportView: View {
     @Environment(AppStore.self) private var store
     @Environment(\.colorScheme) private var scheme
 
+    @State private var isExportingPNG: Bool = false
+    @State private var exportPNGDoc: FountypeExportDocument? = nil
+    @State private var exportPNGFilename: String = "fountype-report.png"
+
     private var dashboard: MasteryDashboard { store.masteryDashboard }
     private var streak: StreakSummary { store.streakSummary }
 
@@ -28,6 +32,16 @@ struct ReportView: View {
                 .padding(24)
                 .frame(maxWidth: 1120)
                 .frame(maxWidth: .infinity)
+            }
+        }
+        .fileExporter(
+            isPresented: $isExportingPNG,
+            document: exportPNGDoc,
+            contentType: .png,
+            defaultFilename: exportPNGFilename
+        ) { result in
+            if case .success = result {
+                store.showToast("战报卡片已保存为 PNG 图片")
             }
         }
     }
@@ -348,16 +362,22 @@ struct ReportView: View {
     private func exportReportCardPNG() {
         let renderer = ImageRenderer(content: exportableReportCardView.frame(width: 640))
         renderer.scale = 2.0
-        guard let nsImage = renderer.nsImage,
-              let tiff = nsImage.tiffRepresentation,
-              let rep = NSBitmapImageRep(data: tiff),
-              let png = rep.representation(using: .png, properties: [:]) else {
+        var pngData: Data?
+        #if os(macOS)
+        if let nsImage = renderer.nsImage,
+           let tiff = nsImage.tiffRepresentation,
+           let rep = NSBitmapImageRep(data: tiff) {
+            pngData = rep.representation(using: .png, properties: [:])
+        }
+        #elseif canImport(UIKit)
+        pngData = renderer.uiImage?.pngData()
+        #endif
+        guard let png = pngData else {
             store.showToast("生成战报图片失败")
             return
         }
-        let filename = "fountype-report-\(RetentionEngine.localDateKey()).png"
-        if PersistenceStore.saveDataWithPanel(data: png, defaultName: filename, allowedContentTypes: [.png], title: "保存学习战报卡片") != nil {
-            store.showToast("战报卡片已保存为 PNG 图片")
-        }
+        exportPNGFilename = "fountype-report-\(RetentionEngine.localDateKey()).png"
+        exportPNGDoc = FountypeExportDocument(data: png)
+        isExportingPNG = true
     }
 }

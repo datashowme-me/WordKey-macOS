@@ -1,6 +1,6 @@
+#if os(macOS)
 import SwiftUI
 import AppKit
-import Combine
 
 /// Concept Board Screen 06: MenuBarExtra 1-Min Micro Burst Popover
 struct MenuBarBurstView: View {
@@ -15,8 +15,6 @@ struct MenuBarBurstView: View {
     @State private var completedCount: Int = 0
     @State private var burstFinished: Bool = false
     @FocusState private var isInputFocused: Bool
-
-    private let timer = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
 
     private var activeWord: WordItem? {
         guard !burstWords.isEmpty, burstIndex < burstWords.count else { return nil }
@@ -58,7 +56,7 @@ struct MenuBarBurstView: View {
                     HStack(spacing: 8) {
                         highlightedWord(word.word)
                         Button {
-                            SoundManager.shared.speakWord(word.word, accent: store.settings.accent, rate: store.settings.audioRate, useOnlineVoice: store.settings.useOnlineVoice)
+                            SoundManager.shared.speakWord(word.word, accent: store.settings.accent, rate: store.settings.audioRate)
                         } label: {
                             Image(systemName: "speaker.wave.2.fill")
                                 .font(.system(size: 13))
@@ -148,13 +146,17 @@ struct MenuBarBurstView: View {
                 isInputFocused = true
             }
         }
-        .onReceive(timer) { _ in
+        .task(id: isTimerRunning) {
             guard isTimerRunning && !burstFinished else { return }
-            if secondsRemaining > 0 {
-                secondsRemaining -= 1
-            } else {
-                burstFinished = true
-                isTimerRunning = false
+            while !Task.isCancelled && isTimerRunning && !burstFinished {
+                try? await Task.sleep(for: .seconds(1))
+                guard !Task.isCancelled && isTimerRunning && !burstFinished else { break }
+                if secondsRemaining > 0 {
+                    secondsRemaining -= 1
+                } else {
+                    burstFinished = true
+                    isTimerRunning = false
+                }
             }
         }
     }
@@ -205,7 +207,7 @@ struct MenuBarBurstView: View {
                 if burstIndex + 1 < burstWords.count {
                     burstIndex += 1
                     if let next = activeWord, store.settings.autoPlayAudio {
-                        SoundManager.shared.speakWord(next.word, accent: store.settings.accent, rate: store.settings.audioRate, useOnlineVoice: store.settings.useOnlineVoice)
+                        SoundManager.shared.speakWord(next.word, accent: store.settings.accent, rate: store.settings.audioRate)
                     }
                 } else {
                     burstFinished = true
@@ -242,3 +244,4 @@ struct MenuBarBurstView: View {
         }
     }
 }
+#endif

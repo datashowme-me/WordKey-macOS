@@ -13,6 +13,11 @@ struct LibraryView: View {
     @State private var notebookFilter: NotebookFilter = .all
     @State private var editingTagWordId: String? = nil
     @State private var newTagInput: String = ""
+    @State private var isExportingFile: Bool = false
+    @State private var exportDocument: FountypeExportDocument? = nil
+    @State private var exportContentType: UTType = .plainText
+    @State private var exportFilename: String = "fountype-export.tsv"
+    @State private var exportSuccessToast: String = ""
 
     enum LibraryTab: String, CaseIterable {
         case decks = "离线词库"
@@ -83,12 +88,22 @@ struct LibraryView: View {
                 }
             }
         }
+        .fileExporter(
+            isPresented: $isExportingFile,
+            document: exportDocument,
+            contentType: exportContentType,
+            defaultFilename: exportFilename
+        ) { result in
+            if case .success = result, !exportSuccessToast.isEmpty {
+                store.showToast(exportSuccessToast)
+            }
+        }
     }
 
     private var headerToolbar: some View {
         HStack(spacing: 14) {
             Picker("", selection: $selectedTab) {
-                Text("15 套词库").tag(LibraryTab.decks)
+                Text("\(OfficialCatalog.dictionaries.count) 套词库").tag(LibraryTab.decks)
                 Text("生词本 (\(store.notebook.count))").tag(LibraryTab.notebook)
             }
             .pickerStyle(.segmented)
@@ -385,7 +400,7 @@ struct LibraryView: View {
                 // Col 1: Word + Audio
                 HStack(spacing: 6) {
                     Button {
-                        SoundManager.shared.speakWord(item.word, accent: store.settings.accent, rate: store.settings.audioRate, useOnlineVoice: store.settings.useOnlineVoice)
+                        SoundManager.shared.speakWord(item.word, accent: store.settings.accent, rate: store.settings.audioRate)
                     } label: {
                         Image(systemName: "speaker.wave.2")
                             .font(.system(size: 11))
@@ -524,18 +539,20 @@ struct LibraryView: View {
     private func exportAnki() {
         guard !store.notebook.isEmpty else { store.showToast("生词本为空"); return }
         let tsv = MasteryEngine.buildAnkiTSV(notebook: store.notebook)
-        let name = "fountype-anki-\(RetentionEngine.localDateKey()).tsv"
-        if PersistenceStore.saveTextWithPanel(content: tsv, defaultName: name, allowedContentTypes: [.tabSeparatedText, .plainText], title: "导出 Anki 卡片 (.tsv)") != nil {
-            store.showToast("已导出 Anki TSV（共 \(store.notebook.count) 词）")
-        }
+        exportFilename = "fountype-anki-\(RetentionEngine.localDateKey()).tsv"
+        exportContentType = .tabSeparatedText
+        exportDocument = FountypeExportDocument(text: tsv)
+        exportSuccessToast = "已导出 Anki TSV（共 \(store.notebook.count) 词）"
+        isExportingFile = true
     }
 
     private func exportCSV() {
         guard !store.notebook.isEmpty else { store.showToast("生词本为空"); return }
         let csv = MasteryEngine.buildCSV(notebook: store.notebook)
-        let name = "fountype-notebook-\(RetentionEngine.localDateKey()).csv"
-        if PersistenceStore.saveTextWithPanel(content: csv, defaultName: name, allowedContentTypes: [.commaSeparatedText, .plainText], title: "导出词汇表 (.csv)") != nil {
-            store.showToast("已导出 CSV 词汇表（共 \(store.notebook.count) 词）")
-        }
+        exportFilename = "fountype-notebook-\(RetentionEngine.localDateKey()).csv"
+        exportContentType = .commaSeparatedText
+        exportDocument = FountypeExportDocument(text: csv)
+        exportSuccessToast = "已导出 CSV 词汇表（共 \(store.notebook.count) 词）"
+        isExportingFile = true
     }
 }

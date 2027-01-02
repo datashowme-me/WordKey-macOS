@@ -87,36 +87,44 @@ enum AccentType: String, CaseIterable, Codable, Identifiable {
 }
 
 enum KeySoundProfile: String, CaseIterable, Codable, Identifiable {
-    case cherryMxBrowns = "cherry-mx-browns"
-    case holyPandas = "holy-pandas"
-    case gateronBlackInks = "gateron-black-inks"
-    case topre = "topre"
-    case cherryMxBlues = "cherry-mx-blues"
+    case tactileBrown = "tactile-brown"
+    case mahjongStone = "mahjong-stone"
+    case deepLinear = "deep-linear"
+    case electrostatic = "electrostatic"
+    case crispBlue = "crisp-blue"
 
     var id: String { rawValue }
 
     var label: String {
         switch self {
-        case .cherryMxBrowns: return "Cherry MX 茶轴"
-        case .holyPandas: return "Holy Panda 圣熊猫"
-        case .gateronBlackInks: return "Gateron 墨黑轴"
-        case .topre: return "Topre 静电容"
-        case .cherryMxBlues: return "Cherry MX 青轴"
+        case .tactileBrown: return "温润茶轴"
+        case .mahjongStone: return "石子麻将音"
+        case .deepLinear: return "沉稳线性轴"
+        case .electrostatic: return "柔弹静电容"
+        case .crispBlue: return "清脆段落轴"
         }
     }
 
     var subtitle: String {
         switch self {
-        case .cherryMxBrowns: return "均衡微段落（推荐）"
-        case .holyPandas: return "饱满石子麻将音"
-        case .gateronBlackInks: return "低沉厚重闷响"
-        case .topre: return "温润雨滴手感"
-        case .cherryMxBlues: return "清脆段落打字机"
+        case .tactileBrown: return "均衡微段落（推荐）"
+        case .mahjongStone: return "饱满清润敲击感"
+        case .deepLinear: return "低沉厚重闷响"
+        case .electrostatic: return "温润雨滴手感"
+        case .crispBlue: return "清脆机械打字机"
         }
     }
 
-    var filename: String {
-        "\(rawValue).mp3"
+    init(from decoder: Decoder) throws {
+        let raw = try decoder.singleValueContainer().decode(String.self)
+        switch raw {
+        case "tactile-brown", "cherry-mx-browns": self = .tactileBrown
+        case "mahjong-stone", "holy-pandas": self = .mahjongStone
+        case "deep-linear", "gateron-black-inks": self = .deepLinear
+        case "electrostatic", "topre": self = .electrostatic
+        case "crisp-blue", "cherry-mx-blues": self = .crispBlue
+        default: self = .tactileBrown
+        }
     }
 }
 
@@ -265,11 +273,10 @@ struct AppSettings: Codable, Equatable {
     var accent: AccentType = .us
     var dictationMode: Bool = false
     var autoPlayAudio: Bool = true
-    var useOnlineVoice: Bool = true
     var audioRate: Double = 1.0
     var audioRepeat: Int = 1
     var keySound: Bool = true
-    var keySoundProfile: KeySoundProfile = .cherryMxBrowns
+    var keySoundProfile: KeySoundProfile = .tactileBrown
     var fingerHints: Bool = true
     var showMeaning: Bool = true
     var showPhonetic: Bool = true
@@ -283,7 +290,7 @@ struct AppSettings: Codable, Equatable {
 
     enum CodingKeys: String, CodingKey {
         case workspaceProfile, hasCompletedOnboarding, accent, dictationMode, autoPlayAudio
-        case useOnlineVoice, audioRate, audioRepeat, keySound, keySoundProfile
+        case audioRate, audioRepeat, keySound, keySoundProfile
         case fingerHints, showMeaning, showPhonetic, theme, taskSize, wordOrder, wordFont
         case useOnDeviceAI, allowExternalAIInGuidedMode, byokAi
     }
@@ -297,11 +304,10 @@ struct AppSettings: Codable, Equatable {
         accent = try c.decodeIfPresent(AccentType.self, forKey: .accent) ?? .us
         dictationMode = try c.decodeIfPresent(Bool.self, forKey: .dictationMode) ?? false
         autoPlayAudio = try c.decodeIfPresent(Bool.self, forKey: .autoPlayAudio) ?? true
-        useOnlineVoice = try c.decodeIfPresent(Bool.self, forKey: .useOnlineVoice) ?? true
         audioRate = try c.decodeIfPresent(Double.self, forKey: .audioRate) ?? 1.0
         audioRepeat = try c.decodeIfPresent(Int.self, forKey: .audioRepeat) ?? 1
         keySound = try c.decodeIfPresent(Bool.self, forKey: .keySound) ?? true
-        keySoundProfile = try c.decodeIfPresent(KeySoundProfile.self, forKey: .keySoundProfile) ?? .cherryMxBrowns
+        keySoundProfile = try c.decodeIfPresent(KeySoundProfile.self, forKey: .keySoundProfile) ?? .tactileBrown
         fingerHints = try c.decodeIfPresent(Bool.self, forKey: .fingerHints) ?? true
         showMeaning = try c.decodeIfPresent(Bool.self, forKey: .showMeaning) ?? true
         showPhonetic = try c.decodeIfPresent(Bool.self, forKey: .showPhonetic) ?? true

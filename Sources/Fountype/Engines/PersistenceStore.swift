@@ -1,7 +1,33 @@
 import Foundation
-import AppKit
+import SwiftUI
 import UniformTypeIdentifiers
 import os
+#if os(macOS)
+import AppKit
+#endif
+
+/// Cross-platform FileDocument for App Sandbox & iPadOS-safe exports via SwiftUI `.fileExporter`.
+struct FountypeExportDocument: FileDocument {
+    static var readableContentTypes: [UTType] { [.json, .plainText, .tabSeparatedText, .commaSeparatedText, .png, .pdf] }
+
+    var data: Data
+
+    init(data: Data) {
+        self.data = data
+    }
+
+    init(text: String) {
+        self.data = Data(text.utf8)
+    }
+
+    init(configuration: ReadConfiguration) throws {
+        self.data = configuration.file.regularFileContents ?? Data()
+    }
+
+    func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
+        FileWrapper(regularFileWithContents: data)
+    }
+}
 
 struct PersistedState: Codable {
     var settings: AppSettings = AppSettings()
@@ -87,11 +113,18 @@ final class PersistenceStore {
     private var pendingWriteWorkItem: DispatchWorkItem?
 
     init() {
-        let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
-            ?? URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Library/Application Support")
-        self.appSupportDirectory = base.appendingPathComponent("Fountype", isDirectory: true)
-        self.stateFileURL = appSupportDirectory.appendingPathComponent("state.json")
-        self.legacyStateFileURL = base.appendingPathComponent("WordKey/state.json")
+        if let overrideDir = ProcessInfo.processInfo.environment["FOUNTYPE_STATE_DIR"], !overrideDir.isEmpty {
+            let dir = URL(fileURLWithPath: overrideDir, isDirectory: true)
+            self.appSupportDirectory = dir
+            self.stateFileURL = dir.appendingPathComponent("state.json")
+            self.legacyStateFileURL = dir.appendingPathComponent("legacy_state.json")
+        } else {
+            let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
+                ?? URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Library/Application Support")
+            self.appSupportDirectory = base.appendingPathComponent("Fountype", isDirectory: true)
+            self.stateFileURL = appSupportDirectory.appendingPathComponent("state.json")
+            self.legacyStateFileURL = base.appendingPathComponent("WordKey/state.json")
+        }
         try? FileManager.default.createDirectory(at: appSupportDirectory, withIntermediateDirectories: true)
     }
 
@@ -143,8 +176,8 @@ final class PersistenceStore {
         let interval = signposter.beginInterval("SaveState", id: signpostID)
         defer { signposter.endInterval("SaveState", interval) }
         do {
+            // Compact JSON for internal persistence (~30% smaller on disk, faster decode)
             let encoder = JSONEncoder()
-            encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
             let data = try encoder.encode(state)
             try data.write(to: stateFileURL, options: .atomic)
         } catch {
@@ -152,6 +185,7 @@ final class PersistenceStore {
         }
     }
 
+    #if os(macOS)
     @MainActor
     static func saveTextWithPanel(
         content: String,
@@ -207,4 +241,5 @@ final class PersistenceStore {
         guard panel.runModal() == .OK else { return nil }
         return panel.url
     }
+    #endif
 }
