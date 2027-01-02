@@ -1,6 +1,7 @@
 import SwiftUI
 import UniformTypeIdentifiers
 
+/// Concept Board Screen 08: ExtractorView · Split Article Vocab Extractor with Status Tabs & Sticky CTA
 struct ExtractorView: View {
     @EnvironmentObject private var store: AppStore
     @Environment(\.colorScheme) private var scheme
@@ -12,10 +13,31 @@ struct ExtractorView: View {
     @State private var minWordLength: Int = 5
     @State private var extractedWords: [WordItem] = []
     @State private var totalTokens: Int = 0
+    @State private var statusFilter: ExtractStatusFilter = .all
     @State private var lookedUpWord: WordItem? = nil
+
+    enum ExtractStatusFilter: String, CaseIterable {
+        case all = "全部"
+        case newWord = "新词"
+        case learning = "学习中"
+        case mastered = "已掌握"
+    }
 
     private var activeArticle: SampleWebArticle {
         OfficialCatalog.sampleArticles.first(where: { $0.id == selectedArticleId }) ?? OfficialCatalog.sampleArticles[0]
+    }
+
+    private func status(for word: WordItem) -> ExtractStatusFilter {
+        let lemma = MasteryEngine.normalizeLemma(word.word)
+        if let nb = store.notebook.first(where: { $0.word.lowercased() == word.word.lowercased() || (lemma.count >= 3 && $0.lemma.lowercased() == lemma) }) {
+            return nb.isMastered ? .mastered : .learning
+        }
+        return .newWord
+    }
+
+    private var filteredExtracted: [WordItem] {
+        guard statusFilter != .all else { return extractedWords }
+        return extractedWords.filter { status(for: $0) == statusFilter }
     }
 
     var body: some View {
@@ -23,32 +45,26 @@ struct ExtractorView: View {
             WKTheme.canvas(scheme).ignoresSafeArea()
 
             HSplitView {
-                // Left Pane: Article Reader / Custom Text Input
-                leftReaderPane
+                leftArticlePane
                     .frame(minWidth: 420, maxWidth: .infinity)
-
-                // Right Pane: Instant Lookup Card & Extracted Deck
-                rightExtractionPane
-                    .frame(minWidth: 340, idealWidth: 400, maxWidth: 480)
+                rightExtractedPane
+                    .frame(minWidth: 350, idealWidth: 410, maxWidth: 490)
             }
         }
         .onAppear {
-            if extractedWords.isEmpty {
-                runExtraction()
-            }
+            if extractedWords.isEmpty { runExtraction() }
         }
     }
 
-    private var leftReaderPane: some View {
+    private var leftArticlePane: some View {
         VStack(spacing: 0) {
-            // Toolbar
             HStack(spacing: 10) {
                 Picker("", selection: $customMode) {
-                    Text("精选外刊示范").tag(false)
-                    Text("粘贴 / 导入文章").tag(true)
+                    Text("外刊示范").tag(false)
+                    Text("粘贴 / 导入").tag(true)
                 }
                 .pickerStyle(.segmented)
-                .frame(width: 230)
+                .frame(width: 190)
 
                 if !customMode {
                     Picker("文章", selection: $selectedArticleId) {
@@ -57,7 +73,7 @@ struct ExtractorView: View {
                         }
                     }
                     .labelsHidden()
-                    .frame(maxWidth: 260)
+                    .frame(maxWidth: 250)
                     .onChange(of: selectedArticleId) { _, _ in
                         lookedUpWord = nil
                         runExtraction()
@@ -66,8 +82,8 @@ struct ExtractorView: View {
                     Button {
                         importTextFile()
                     } label: {
-                        Label("导入 .txt / .md", systemImage: "doc.badge.plus")
-                            .font(.system(size: 12, weight: .medium))
+                        Label("导入 .txt/.md", systemImage: "doc.badge.plus")
+                            .font(.system(size: 12))
                     }
                     .buttonStyle(.bordered)
                     .controlSize(.small)
@@ -75,18 +91,17 @@ struct ExtractorView: View {
 
                 Spacer()
 
-                Stepper("最小词长 \(minWordLength)", value: $minWordLength, in: 3...9)
-                    .font(.system(size: 12))
+                Stepper("词长 ≥ \(minWordLength)", value: $minWordLength, in: 3...9)
+                    .font(.system(size: 11.5))
                     .onChange(of: minWordLength) { _, _ in runExtraction() }
 
                 Button {
                     runExtraction()
                 } label: {
-                    Label("一键提词", systemImage: "wand.and.stars")
+                    Label("重新提取", systemImage: "wand.and.stars")
                         .font(.system(size: 12, weight: .semibold))
                 }
-                .buttonStyle(.borderedProminent)
-                .tint(WKTheme.emerald)
+                .buttonStyle(.bordered)
                 .controlSize(.small)
             }
             .padding(.horizontal, 20)
@@ -96,64 +111,44 @@ struct ExtractorView: View {
 
             if customMode {
                 VStack(alignment: .leading, spacing: 10) {
-                    TextField("文章标题（作为词汇来源标签）", text: $customTitle)
+                    TextField("文章标题（作为词汇来源标注）", text: $customTitle)
                         .textFieldStyle(.roundedBorder)
 
-                    Text("粘贴任意英文新闻、论文、技术文档或课本段落，点击右上角「一键提词」即可自动过滤停用词并生成离线默写词单：")
-                        .font(.system(size: 12))
-                        .foregroundStyle(WKTheme.muted(scheme))
-
                     TextEditor(text: $customText)
-                        .font(.system(size: 14, design: .serif))
+                        .font(.system(size: 14.5, design: .serif))
                         .scrollContentBackground(.hidden)
-                        .padding(12)
+                        .padding(14)
                         .background(WKTheme.surface(scheme))
                         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                .strokeBorder(WKTheme.border(scheme), lineWidth: 1)
-                        )
+                        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(WKTheme.border(scheme), lineWidth: 1))
                 }
                 .padding(20)
             } else {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 16) {
-                        HStack(spacing: 8) {
-                            Text(activeArticle.category)
-                                .font(.system(size: 11, weight: .bold))
-                                .padding(.horizontal, 8)
-                                .padding(.vertical, 3)
-                                .background(WKTheme.accent(scheme).opacity(0.12))
+                        VStack(alignment: .leading, spacing: 5) {
+                            Text("Article")
+                                .font(.system(size: 12, weight: .bold, design: .monospaced))
                                 .foregroundStyle(WKTheme.accent(scheme))
-                                .clipShape(Capsule())
-                            Text("\(activeArticle.domain) · \(activeArticle.readTime)")
-                                .font(.system(size: 12, design: .monospaced))
+                            Text(activeArticle.title)
+                                .font(.system(size: 22, weight: .bold, design: .serif))
+                                .foregroundStyle(WKTheme.ink(scheme))
+                            Text("\(activeArticle.category) · \(activeArticle.domain) · \(activeArticle.readTime)")
+                                .font(.system(size: 12))
                                 .foregroundStyle(WKTheme.muted(scheme))
                         }
 
-                        Text(activeArticle.title)
-                            .font(.system(size: 24, weight: .bold, design: .serif))
-                            .foregroundStyle(WKTheme.ink(scheme))
-
-                        Text(activeArticle.subtitle)
-                            .font(.system(size: 14))
-                            .foregroundStyle(WKTheme.muted(scheme))
-
                         Divider().overlay(WKTheme.border(scheme))
-
-                        Text("点击文章下方任意高亮词或直接从右侧词单发起默写：")
-                            .font(.system(size: 12))
-                            .foregroundStyle(WKTheme.muted(scheme))
 
                         ForEach(Array(activeArticle.paragraphs.enumerated()), id: \.offset) { _, para in
                             Text(para)
                                 .font(.system(size: 15.5, design: .serif))
-                                .lineSpacing(7)
-                                .foregroundStyle(WKTheme.ink(scheme))
+                                .lineSpacing(7.5)
+                                .foregroundStyle(WKTheme.ink(scheme).opacity(0.92))
                                 .textSelection(.enabled)
                         }
                     }
-                    .padding(24)
+                    .padding(28)
                     .wkCard(padding: 0, cornerRadius: 14)
                     .padding(20)
                 }
@@ -161,75 +156,71 @@ struct ExtractorView: View {
         }
     }
 
-    private var rightExtractionPane: some View {
+    private var rightExtractedPane: some View {
         VStack(spacing: 0) {
-            HStack {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("提取核心生词 (\(extractedWords.count))")
-                        .font(.system(size: 14, weight: .bold))
-                    Text("扫描词元 \(totalTokens) 个 · 自动过滤常见停用词")
-                        .font(.system(size: 11.5))
-                        .foregroundStyle(WKTheme.muted(scheme))
+            VStack(alignment: .leading, spacing: 10) {
+                HStack {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("提取核心词汇")
+                            .font(.system(size: 15, weight: .bold))
+                        Text("共提取 \(extractedWords.count) 词（扫描 \(totalTokens) 词元）")
+                            .font(.system(size: 11.5))
+                            .foregroundStyle(WKTheme.muted(scheme))
+                    }
+                    Spacer()
                 }
-                Spacer()
-                Button {
-                    let title = customMode ? (customTitle.isEmpty ? "自定义文章提词" : customTitle) : activeArticle.title
-                    store.loadExtractedWords(extractedWords, title: title, switchToPractice: true)
-                } label: {
-                    Text("载入专注练习")
-                        .font(.system(size: 12, weight: .semibold))
+
+                // Filter Chips: All / New / Learning / Mastered (Screen 08)
+                HStack(spacing: 6) {
+                    ForEach(ExtractStatusFilter.allCases, id: \.self) { f in
+                        let count = f == .all ? extractedWords.count : extractedWords.filter { status(for: $0) == f }.count
+                        let active = statusFilter == f
+                        Button {
+                            statusFilter = f
+                        } label: {
+                            Text("\(f.rawValue) (\(count))")
+                                .font(.system(size: 11, weight: active ? .bold : .medium))
+                                .padding(.horizontal, 9)
+                                .padding(.vertical, 4)
+                                .background(active ? WKTheme.accent(scheme) : WKTheme.subtleSurface(scheme))
+                                .foregroundStyle(active ? .white : WKTheme.ink(scheme))
+                                .clipShape(Capsule())
+                        }
+                        .buttonStyle(.plain)
+                    }
                 }
-                .buttonStyle(.borderedProminent)
-                .tint(WKTheme.emerald)
-                .controlSize(.small)
-                .disabled(extractedWords.isEmpty)
             }
             .padding(16)
 
             Divider().overlay(WKTheme.border(scheme))
 
+            // Instant Lookup Card if a word is clicked
             if let looked = lookedUpWord {
-                VStack(alignment: .leading, spacing: 8) {
+                VStack(alignment: .leading, spacing: 7) {
                     HStack {
                         Text(looked.word)
-                            .font(.system(size: 18, weight: .bold, design: .serif))
+                            .font(.system(size: 17, weight: .bold, design: .serif))
                         Text(looked.phonetic(for: store.settings.accent))
-                            .font(.system(size: 12, design: .monospaced))
+                            .font(.system(size: 11.5, design: .monospaced))
                             .foregroundStyle(WKTheme.muted(scheme))
                         Spacer()
                         Button {
                             SoundManager.shared.speakWord(looked.word, accent: store.settings.accent, rate: store.settings.audioRate, useOnlineVoice: store.settings.useOnlineVoice)
                         } label: {
-                            Image(systemName: "speaker.wave.2.fill")
-                                .foregroundStyle(WKTheme.accent(scheme))
+                            Image(systemName: "speaker.wave.2.fill").foregroundStyle(WKTheme.accent(scheme))
                         }
                         .buttonStyle(.plain)
                     }
-
                     Text([looked.pos, looked.meaning].filter { !$0.isEmpty }.joined(separator: " "))
-                        .font(.system(size: 13))
-
-                    if !looked.sentence.isEmpty {
-                        Text(looked.sentence)
-                            .font(.system(size: 11.5))
-                            .foregroundStyle(WKTheme.muted(scheme))
-                            .lineLimit(3)
-                    }
-
+                        .font(.system(size: 12.5))
                     HStack(spacing: 8) {
-                        Button("立即默写") {
-                            store.practiceSingleWord(looked)
-                        }
-                        .buttonStyle(.borderedProminent)
-                        .tint(WKTheme.emerald)
-                        .controlSize(.small)
-
-                        Button("加入生词本") {
+                        Button("立即默写") { store.practiceSingleWord(looked) }
+                            .buttonStyle(.borderedProminent).tint(WKTheme.emerald).controlSize(.small)
+                        Button("收藏生词") {
                             store.upsertNotebookWord(looked, isFavorite: true)
-                            store.showToast("已将「\(looked.word)」加入生词本")
+                            store.showToast("已收藏「\(looked.word)」")
                         }
-                        .buttonStyle(.bordered)
-                        .controlSize(.small)
+                        .buttonStyle(.bordered).controlSize(.small)
                     }
                 }
                 .padding(14)
@@ -237,89 +228,92 @@ struct ExtractorView: View {
                 .overlay(Rectangle().frame(height: 1).foregroundStyle(WKTheme.border(scheme)), alignment: .bottom)
             }
 
-            if extractedWords.isEmpty {
-                VStack(spacing: 10) {
+            if filteredExtracted.isEmpty {
+                VStack(spacing: 8) {
                     Image(systemName: "doc.text.magnifyingglass")
-                        .font(.system(size: 30))
+                        .font(.system(size: 28))
                         .foregroundStyle(WKTheme.muted(scheme))
-                    Text("暂无提取结果")
+                    Text("当前筛选下无词汇")
                         .font(.subheadline.bold())
-                    Text("粘贴英文文本后点击「一键提词」即可自动生成专属默写词表。")
-                        .font(.caption)
-                        .foregroundStyle(WKTheme.muted(scheme))
-                        .multilineTextAlignment(.center)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .padding(24)
             } else {
                 ScrollView {
-                    LazyVStack(spacing: 8) {
-                        ForEach(extractedWords) { w in
-                            HStack(spacing: 10) {
+                    LazyVStack(spacing: 0) {
+                        ForEach(filteredExtracted) { w in
+                            let st = status(for: w)
+                            let pillTint: Color = st == .mastered ? WKTheme.accent(scheme) : (st == .learning ? WKTheme.amber : WKTheme.activeBlue)
+                            HStack(alignment: .top, spacing: 10) {
                                 VStack(alignment: .leading, spacing: 3) {
                                     HStack(spacing: 6) {
                                         Text(w.word)
                                             .font(.system(size: 14, weight: .bold))
+                                            .foregroundStyle(WKTheme.ink(scheme))
                                         if let freq = w.frequency, freq > 1 {
                                             Text("×\(freq)")
-                                                .font(.system(size: 10.5, weight: .bold, design: .monospaced))
-                                                .foregroundStyle(WKTheme.accent(scheme))
-                                        }
-                                        if !w.phoneticAmE.isEmpty {
-                                            Text(w.phoneticAmE)
-                                                .font(.system(size: 11, design: .monospaced))
+                                                .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
                                                 .foregroundStyle(WKTheme.muted(scheme))
                                         }
                                     }
                                     Text([w.pos, w.meaning].filter { !$0.isEmpty }.joined(separator: " "))
                                         .font(.system(size: 12))
                                         .foregroundStyle(WKTheme.muted(scheme))
-                                        .lineLimit(1)
+                                        .lineLimit(2)
                                 }
                                 Spacer()
-                                Button {
-                                    store.upsertNotebookWord(w, isFavorite: true)
-                                    store.showToast("已收藏「\(w.word)」")
-                                } label: {
-                                    Image(systemName: store.isSavedInNotebook(w) ? "bookmark.fill" : "bookmark")
-                                        .foregroundStyle(store.isSavedInNotebook(w) ? WKTheme.amber : WKTheme.muted(scheme))
-                                }
-                                .buttonStyle(.plain)
+                                Text(st.rawValue)
+                                    .font(.system(size: 10.5, weight: .semibold))
+                                    .padding(.horizontal, 8)
+                                    .padding(.vertical, 3)
+                                    .background(pillTint.opacity(0.13))
+                                    .foregroundStyle(pillTint)
+                                    .clipShape(Capsule())
                             }
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 9)
-                            .background(lookedUpWord?.id == w.id ? WKTheme.accent(scheme).opacity(0.1) : WKTheme.surface(scheme))
-                            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                    .strokeBorder(WKTheme.border(scheme), lineWidth: 1)
-                            )
+                            .padding(.horizontal, 16)
+                            .padding(.vertical, 11)
+                            .background(lookedUpWord?.id == w.id ? WKTheme.accent(scheme).opacity(0.08) : Color.clear)
                             .contentShape(Rectangle())
-                            .onTapGesture {
-                                lookedUpWord = w
-                            }
+                            .onTapGesture { lookedUpWord = w }
+
+                            Divider().overlay(WKTheme.border(scheme).opacity(0.55))
                         }
                     }
-                    .padding(14)
                 }
-
-                Divider().overlay(WKTheme.border(scheme))
-
-                HStack {
-                    Button {
-                        let tag = customMode ? customTitle : activeArticle.category
-                        store.importWordsToNotebook(extractedWords, tag: tag)
-                    } label: {
-                        Label("全部收藏到生词本", systemImage: "bookmark.circle")
-                            .font(.system(size: 12, weight: .medium))
-                    }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
-                    Spacer()
-                }
-                .padding(12)
             }
+
+            Divider().overlay(WKTheme.border(scheme))
+
+            // Full-Width Sticky Primary CTA (Screen 08)
+            VStack(spacing: 8) {
+                Button {
+                    let target = filteredExtracted.isEmpty ? extractedWords : filteredExtracted
+                    let title = customMode ? (customTitle.isEmpty ? "自定义文章提词" : customTitle) : activeArticle.title
+                    store.loadExtractedWords(target, title: title, switchToPractice: true)
+                } label: {
+                    Label("导入到专注练习词表 (\(filteredExtracted.count) 词)", systemImage: "arrow.right.circle.fill")
+                        .font(.system(size: 13, weight: .semibold))
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 4)
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(WKTheme.emerald)
+                .controlSize(.large)
+                .disabled(filteredExtracted.isEmpty)
+
+                Button {
+                    let tag = customMode ? customTitle : activeArticle.category
+                    store.importWordsToNotebook(filteredExtracted, tag: tag)
+                } label: {
+                    Text("同时加入生词本并开启艾宾浩斯计划")
+                        .font(.system(size: 11.5, weight: .medium))
+                        .foregroundStyle(WKTheme.muted(scheme))
+                }
+                .buttonStyle(.plain)
+                .disabled(filteredExtracted.isEmpty)
+            }
+            .padding(14)
         }
+        .background(WKTheme.surface(scheme))
     }
 
     private func runExtraction() {
@@ -327,20 +321,14 @@ struct ExtractorView: View {
         let title = customMode ? (customTitle.isEmpty ? "自定义文章" : customTitle) : activeArticle.title
         let url = customMode ? "" : activeArticle.url
         let res = DictionaryEngine.shared.extractVocabulary(
-            from: sourceText,
-            sourceTitle: title,
-            sourceUrl: url,
-            maxWords: 80,
-            minLength: minWordLength
+            from: sourceText, sourceTitle: title, sourceUrl: url, maxWords: 80, minLength: minWordLength
         )
         extractedWords = res.words
         totalTokens = res.totalTokens
     }
 
     private func importTextFile() {
-        guard let url = PersistenceStore.openFileWithPanel(allowedContentTypes: [.plainText, .text], title: "导入英文文本文件") else {
-            return
-        }
+        guard let url = PersistenceStore.openFileWithPanel(allowedContentTypes: [.plainText, .text], title: "导入英文文本文件") else { return }
         if let content = try? String(contentsOf: url, encoding: .utf8) {
             customTitle = url.deletingPathExtension().lastPathComponent
             customText = content

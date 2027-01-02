@@ -160,6 +160,41 @@ enum WordFontStyle: String, CaseIterable, Codable, Identifiable {
     }
 }
 
+enum WorkspaceProfile: String, CaseIterable, Codable, Identifiable {
+    case focus
+    case guided
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .focus: return "专注盲打"
+        case .guided: return "引导学习"
+        }
+    }
+
+    var subtitle: String {
+        switch self {
+        case .focus: return "成人与极简模式"
+        case .guided: return "学生与启蒙模式"
+        }
+    }
+
+    var description: String {
+        switch self {
+        case .focus: return "零干扰纸感/墨岩画布、克制单色键盘、全局 ⌘K 命令面板与高效快捷键。"
+        case .guided: return "柔和马卡龙十指分区键盘、按键浮标引导、星标打卡鼓励与音节辅助阅读。"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .focus: return "keyboard"
+        case .guided: return "book.pages"
+        }
+    }
+}
+
 enum AppThemePreference: String, CaseIterable, Codable, Identifiable {
     case system
     case light
@@ -170,8 +205,8 @@ enum AppThemePreference: String, CaseIterable, Codable, Identifiable {
     var label: String {
         switch self {
         case .system: return "跟随系统"
-        case .light: return "浅色纸感"
-        case .dark: return "深色墨岩"
+        case .light: return "暖纸浅色"
+        case .dark: return "深墨暗色"
         }
     }
 }
@@ -225,6 +260,8 @@ struct ByokAiConfig: Codable, Equatable {
 }
 
 struct AppSettings: Codable, Equatable {
+    var workspaceProfile: WorkspaceProfile = .focus
+    var hasCompletedOnboarding: Bool = false
     var accent: AccentType = .us
     var dictationMode: Bool = false
     var autoPlayAudio: Bool = true
@@ -241,6 +278,36 @@ struct AppSettings: Codable, Equatable {
     var wordOrder: WordOrderMode = .default
     var wordFont: WordFontStyle = .serif
     var byokAi: ByokAiConfig = ByokAiConfig()
+
+    enum CodingKeys: String, CodingKey {
+        case workspaceProfile, hasCompletedOnboarding, accent, dictationMode, autoPlayAudio
+        case useOnlineVoice, audioRate, audioRepeat, keySound, keySoundProfile
+        case fingerHints, showMeaning, showPhonetic, theme, taskSize, wordOrder, wordFont, byokAi
+    }
+
+    init() {}
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        workspaceProfile = try c.decodeIfPresent(WorkspaceProfile.self, forKey: .workspaceProfile) ?? .focus
+        hasCompletedOnboarding = try c.decodeIfPresent(Bool.self, forKey: .hasCompletedOnboarding) ?? false
+        accent = try c.decodeIfPresent(AccentType.self, forKey: .accent) ?? .us
+        dictationMode = try c.decodeIfPresent(Bool.self, forKey: .dictationMode) ?? false
+        autoPlayAudio = try c.decodeIfPresent(Bool.self, forKey: .autoPlayAudio) ?? true
+        useOnlineVoice = try c.decodeIfPresent(Bool.self, forKey: .useOnlineVoice) ?? true
+        audioRate = try c.decodeIfPresent(Double.self, forKey: .audioRate) ?? 1.0
+        audioRepeat = try c.decodeIfPresent(Int.self, forKey: .audioRepeat) ?? 1
+        keySound = try c.decodeIfPresent(Bool.self, forKey: .keySound) ?? true
+        keySoundProfile = try c.decodeIfPresent(KeySoundProfile.self, forKey: .keySoundProfile) ?? .cherryMxBrowns
+        fingerHints = try c.decodeIfPresent(Bool.self, forKey: .fingerHints) ?? true
+        showMeaning = try c.decodeIfPresent(Bool.self, forKey: .showMeaning) ?? true
+        showPhonetic = try c.decodeIfPresent(Bool.self, forKey: .showPhonetic) ?? true
+        theme = try c.decodeIfPresent(AppThemePreference.self, forKey: .theme) ?? .light
+        taskSize = try c.decodeIfPresent(Int.self, forKey: .taskSize) ?? 12
+        wordOrder = try c.decodeIfPresent(WordOrderMode.self, forKey: .wordOrder) ?? .default
+        wordFont = try c.decodeIfPresent(WordFontStyle.self, forKey: .wordFont) ?? .serif
+        byokAi = try c.decodeIfPresent(ByokAiConfig.self, forKey: .byokAi) ?? ByokAiConfig()
+    }
 }
 
 struct WordItem: Codable, Identifiable, Equatable, Hashable {

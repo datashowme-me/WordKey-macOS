@@ -67,6 +67,8 @@ final class AppStore: ObservableObject {
     @Published var isWorksheetPresented: Bool = false
     @Published var isBackupPresented: Bool = false
     @Published var isDailyPlanPresented: Bool = false
+    @Published var isOnboardingPresented: Bool = false
+    @Published var isCommandPalettePresented: Bool = false
     @Published var toastMessage: String = ""
 
     private var typingStarted = false
@@ -102,9 +104,13 @@ final class AppStore: ObservableObject {
             }
         }
 
-        // Show daily review plan sheet if there are due words and not dismissed today
+        // Show 1-step Profile Picker on first launch; otherwise show daily plan if due words exist
         let todayKey = RetentionEngine.localDateKey()
-        if loaded.dailyPlanDismissedDate != todayKey && !RetentionEngine.dueReviewQueue(from: loaded.notebook).isEmpty {
+        if !loaded.settings.hasCompletedOnboarding {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+                self.isOnboardingPresented = true
+            }
+        } else if loaded.dailyPlanDismissedDate != todayKey && !RetentionEngine.dueReviewQueue(from: loaded.notebook).isEmpty {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
                 self.isDailyPlanPresented = true
             }
@@ -120,7 +126,49 @@ final class AppStore: ObservableObject {
     // MARK: - Computed Properties
 
     var isAnySheetOpen: Bool {
-        isSettingsPresented || isWorksheetPresented || isBackupPresented || isDailyPlanPresented
+        isSettingsPresented || isWorksheetPresented || isBackupPresented || isDailyPlanPresented || isOnboardingPresented || isCommandPalettePresented
+    }
+
+    var isGuidedProfile: Bool {
+        settings.workspaceProfile == .guided
+    }
+
+    func selectWorkspaceProfile(_ profile: WorkspaceProfile, finishOnboarding: Bool = false) {
+        settings.workspaceProfile = profile
+        if finishOnboarding {
+            settings.hasCompletedOnboarding = true
+            isOnboardingPresented = false
+        }
+        if profile == .guided {
+            settings.fingerHints = true
+        }
+        persistState()
+        showToast("已切换至「\(profile.title) · \(profile.subtitle)」")
+    }
+
+    func cyclePracticeMode() {
+        let all = PracticeMode.allCases
+        if let idx = all.firstIndex(of: practiceMode) {
+            practiceMode = all[(idx + 1) % all.count]
+            showToast("练习模式：\(practiceMode.label)")
+        }
+    }
+
+    func deckProgress(for dictId: String) -> (practiced: Int, due: Int, percent: Double) {
+        guard let meta = OfficialCatalog.dictionaries.first(where: { $0.id == dictId }) else {
+            return (0, 0, 0)
+        }
+        let matching = notebook.filter {
+            $0.id.hasPrefix("\(dictId)-") ||
+            ($0.sourceTitle?.localizedCaseInsensitiveContains(meta.shortTitle) == true)
+        }
+        let due = matching.filter { RetentionEngine.isWordDueToday($0) }.count
+        let mastered = matching.filter { $0.isMastered || $0.verifiedMastered }.count
+        let eventsCount = Set(reviewEvents.filter { $0.wordId.hasPrefix("\(dictId)-") }.map { $0.lemma }).count
+        let practiced = max(matching.count, eventsCount)
+        let denom = max(1, meta.wordCountApprox)
+        let ratio = min(1.0, Double(max(mastered, practiced)) / Double(denom))
+        return (practiced, due, ratio)
     }
 
     var orderedWords: [WordItem] {

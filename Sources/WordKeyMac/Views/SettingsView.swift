@@ -85,7 +85,26 @@ struct SettingsView: View {
                     }
                 }
 
-                Section("练习界面与排布") {
+                Section("练习界面与双工作区模式") {
+                    Picker("工作区模式", selection: $store.settings.workspaceProfile) {
+                        ForEach(WorkspaceProfile.allCases) { p in
+                            Text("\(p.title) · \(p.subtitle)").tag(p)
+                        }
+                    }
+
+                    HStack {
+                        Text("模式选择引导页")
+                        Spacer()
+                        Button("重新预览双模式选择") {
+                            dismiss()
+                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
+                                store.isOnboardingPresented = true
+                            }
+                        }
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
+                    }
+
                     Picker("外观主题", selection: $store.settings.theme) {
                         ForEach(AppThemePreference.allCases) { theme in
                             Text(theme.label).tag(theme)

@@ -2,6 +2,7 @@ import SwiftUI
 import Charts
 import UniformTypeIdentifiers
 
+/// Concept Board Screen 09: ReportView · Swiss Editorial KPI Row & Dual-Line Retention Analytics
 struct ReportView: View {
     @EnvironmentObject private var store: AppStore
     @Environment(\.colorScheme) private var scheme
@@ -16,13 +17,11 @@ struct ReportView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
                     headerRow
-                    kpiGrid
-                    trendChartCard
+                    kpiStrip
+                    dualLineAnalyticsCard
                     HStack(alignment: .top, spacing: 18) {
-                        learnerProfileCard
-                            .frame(maxWidth: .infinity)
-                        reportCardPreview
-                            .frame(maxWidth: .infinity)
+                        learnerProfileCard.frame(maxWidth: .infinity)
+                        reportCardPreview.frame(maxWidth: .infinity)
                     }
                     badgesSection
                 }
@@ -35,11 +34,12 @@ struct ReportView: View {
 
     private var headerRow: some View {
         HStack {
-            VStack(alignment: .leading, spacing: 4) {
-                Text("学习掌握度与家长战报")
-                    .font(.system(size: 22, weight: .bold))
-                Text("基于无提示独立拼写与 7 天延迟回忆，区分「看着眼熟」与「真正掌握」")
-                    .font(.system(size: 13))
+            VStack(alignment: .leading, spacing: 3) {
+                Text("学习掌握度与留存分析")
+                    .font(.system(size: 20, weight: .bold))
+                    .foregroundStyle(WKTheme.ink(scheme))
+                Text("近 14 天表现概览 · 基于无提示独立拼写与 7 天延迟回忆")
+                    .font(.system(size: 12.5))
                     .foregroundStyle(WKTheme.muted(scheme))
             }
             Spacer()
@@ -53,120 +53,139 @@ struct ReportView: View {
                     }
                     .buttonStyle(.borderedProminent)
                     .tint(WKTheme.amber)
-                    .controlSize(.regular)
                 }
 
                 Button {
                     exportReportCardPNG()
                 } label: {
-                    Label("导出战报图片 (PNG)", systemImage: "photo.badge.arrow.down")
+                    Label("导出 PNG 战报", systemImage: "square.and.arrow.up")
                         .font(.system(size: 12, weight: .semibold))
                 }
                 .buttonStyle(.borderedProminent)
                 .tint(WKTheme.emerald)
-                .controlSize(.regular)
             }
         }
     }
 
-    private var kpiGrid: some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 180), spacing: 14)], spacing: 14) {
-            kpiCard(
-                title: "真掌握认证",
+    // Screen 09: 4-Column Clean KPI Strip with Subtle Pill Badges
+    private var kpiStrip: some View {
+        HStack(spacing: 14) {
+            swissKpiCard(
+                label: "真掌握词数",
                 value: "\(dashboard.verifiedMasteredCount)",
-                subtitle: "无提示零错通过 · 共追踪 \(dashboard.totalTrackedWords) 词",
-                icon: "checkmark.seal.fill",
-                tint: WKTheme.emerald
+                badge: "共追踪 \(dashboard.totalTrackedWords)",
+                tint: WKTheme.accent(scheme)
             )
-            kpiCard(
-                title: "7 天延迟留存",
-                value: dashboard.delayed7dRetentionRate.map { "\($0)%" } ?? "待测验",
-                subtitle: dashboard.delayed7dEligibleCount > 0 ? "\(dashboard.delayed7dEligibleCount) 词已满 7 天待验证" : "满 7 天后自动提醒复测",
-                icon: "brain.head.profile",
+            swissKpiCard(
+                label: "独立留存 / 正确率",
+                value: (dashboard.delayed7dRetentionRate ?? dashboard.independentAccuracy).map { "\($0)%" } ?? "\(store.stats.accuracy)%",
+                badge: dashboard.delayed7dRetentionRate != nil ? "7 天延迟验证" : "独立首拼",
                 tint: WKTheme.activeBlue
             )
-            kpiCard(
-                title: "连续打卡",
+            swissKpiCard(
+                label: "连续打卡",
                 value: "\(streak.currentStreak) 天",
-                subtitle: "历史最长 \(streak.longestStreak) 天 · 累计 \(streak.activeDays) 天",
-                icon: "flame.fill",
+                badge: streak.currentStreak > 0 ? "进行中" : "待开始",
                 tint: WKTheme.amber
             )
-            kpiCard(
-                title: "累计正确拼写",
-                value: "\(store.totalPracticed)",
-                subtitle: "今日已完成 \(store.todayPracticedCount) 词",
-                icon: "keyboard.fill",
-                tint: WKTheme.emerald
-            )
-            kpiCard(
-                title: "独立模式正确率",
-                value: dashboard.independentAccuracy.map { "\($0)%" } ?? "\(store.stats.accuracy)%",
-                subtitle: "默写 / 听写 / 语境 / 测验首拼",
-                icon: "target",
-                tint: Color.purple
+            swissKpiCard(
+                label: "实时速度",
+                value: "\(store.stats.wpm) wpm",
+                badge: "今日 \(store.todayPracticedCount) 词",
+                tint: WKTheme.accent(scheme)
             )
         }
     }
 
-    private func kpiCard(title: String, value: String, subtitle: String, icon: String, tint: Color) -> some View {
+    private func swissKpiCard(label: String, value: String, badge: String, tint: Color) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Text(title)
-                    .font(.system(size: 12, weight: .semibold))
+                Text(label)
+                    .font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(WKTheme.muted(scheme))
                 Spacer()
-                Image(systemName: icon)
+                Text(badge)
+                    .font(.system(size: 10.5, weight: .semibold))
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 2)
+                    .background(tint.opacity(0.12))
                     .foregroundStyle(tint)
+                    .clipShape(Capsule())
             }
             Text(value)
                 .font(.system(size: 28, weight: .bold, design: .rounded))
                 .foregroundStyle(WKTheme.ink(scheme))
-            Text(subtitle)
-                .font(.system(size: 11.5))
-                .foregroundStyle(WKTheme.muted(scheme))
-                .lineLimit(1)
         }
-        .wkCard(padding: 16, cornerRadius: 14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .wkCard(padding: 16, cornerRadius: 13)
     }
 
-    private var trendChartCard: some View {
-        VStack(alignment: .leading, spacing: 12) {
+    // Screen 09: Clean Dual-Line Swift Chart (Practice / Mastered + Retention Rate)
+    private var dualLineAnalyticsCard: some View {
+        VStack(alignment: .leading, spacing: 14) {
             HStack {
-                Text("近 14 天每日练习词数与准确率趋势")
-                    .font(.system(size: 15, weight: .bold))
+                Text("近 14 天趋势曲线")
+                    .font(.system(size: 14.5, weight: .bold))
                 Spacer()
-                HStack(spacing: 12) {
-                    Label("每日练习词数", systemImage: "square.fill")
-                        .font(.system(size: 11.5))
-                        .foregroundStyle(WKTheme.emerald)
-                    Label("正确率 %", systemImage: "circle.fill")
-                        .font(.system(size: 11.5))
-                        .foregroundStyle(WKTheme.activeBlue)
+                HStack(spacing: 14) {
+                    HStack(spacing: 5) {
+                        Circle().fill(WKTheme.accent(scheme)).frame(width: 7, height: 7)
+                        Text("每日拼写词数").font(.system(size: 11.5)).foregroundStyle(WKTheme.muted(scheme))
+                    }
+                    HStack(spacing: 5) {
+                        Circle().fill(WKTheme.ink(scheme).opacity(0.7)).frame(width: 7, height: 7)
+                        Text("正确率 (%)").font(.system(size: 11.5)).foregroundStyle(WKTheme.muted(scheme))
+                    }
                 }
             }
 
             Chart(dashboard.trend14Days) { pt in
-                BarMark(
+                AreaMark(
                     x: .value("日期", pt.label),
-                    y: .value("练习词数", pt.wordsPracticed)
+                    y: .value("词数", pt.wordsPracticed)
                 )
-                .foregroundStyle(WKTheme.emerald.opacity(0.75))
-                .cornerRadius(4)
+                .interpolationMethod(.catmullRom)
+                .foregroundStyle(
+                    LinearGradient(
+                        colors: [WKTheme.accent(scheme).opacity(0.22), WKTheme.accent(scheme).opacity(0.01)],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                )
+
+                LineMark(
+                    x: .value("日期", pt.label),
+                    y: .value("词数", pt.wordsPracticed)
+                )
+                .interpolationMethod(.catmullRom)
+                .foregroundStyle(WKTheme.accent(scheme))
+                .lineStyle(StrokeStyle(lineWidth: 2.2))
 
                 if pt.wordsPracticed > 0 {
                     LineMark(
                         x: .value("日期", pt.label),
-                        y: .value("正确率", Double(pt.accuracy) * 0.5)
+                        y: .value("正确率", pt.accuracy)
                     )
-                    .foregroundStyle(WKTheme.activeBlue)
-                    .lineStyle(StrokeStyle(lineWidth: 2))
-                    .symbol(Circle())
+                    .interpolationMethod(.catmullRom)
+                    .foregroundStyle(WKTheme.ink(scheme).opacity(0.65))
+                    .lineStyle(StrokeStyle(lineWidth: 1.8, dash: [4, 3]))
                 }
             }
-            .frame(height: 210)
+            .frame(height: 220)
             .chartYAxis {
                 AxisMarks(position: .leading)
+            }
+
+            Divider().overlay(WKTheme.border(scheme).opacity(0.65))
+
+            HStack {
+                Label("累计正确拼写 \(store.totalPracticed) 词 · 活跃 \(streak.activeDays) 天", systemImage: "checkmark.circle.fill")
+                    .font(.system(size: 11.5, weight: .medium))
+                    .foregroundStyle(WKTheme.accent(scheme))
+                Spacer()
+                Text("14 天连续监测")
+                    .font(.system(size: 11, design: .monospaced))
+                    .foregroundStyle(WKTheme.muted(scheme))
             }
         }
         .wkCard(padding: 18, cornerRadius: 14)
@@ -174,12 +193,12 @@ struct ReportView: View {
 
     private var learnerProfileCard: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("学习者档案（显示在战报卡片中）")
-                .font(.system(size: 15, weight: .bold))
+            Text("学习者档案（显示在战报与侧边栏）")
+                .font(.system(size: 14.5, weight: .bold))
 
-            VStack(alignment: .leading, spacing: 6) {
-                Text("学习者姓名 / 昵称")
-                    .font(.system(size: 12, weight: .medium))
+            VStack(alignment: .leading, spacing: 5) {
+                Text("姓名 / 昵称")
+                    .font(.system(size: 11.5, weight: .medium))
                     .foregroundStyle(WKTheme.muted(scheme))
                 TextField("例如：乐乐 / Alex", text: Binding(
                     get: { store.learnerProfile.studentName },
@@ -188,22 +207,22 @@ struct ReportView: View {
                 .textFieldStyle(.roundedBorder)
             }
 
-            VStack(alignment: .leading, spacing: 6) {
+            VStack(alignment: .leading, spacing: 5) {
                 Text("年级或备考目标")
-                    .font(.system(size: 12, weight: .medium))
+                    .font(.system(size: 11.5, weight: .medium))
                     .foregroundStyle(WKTheme.muted(scheme))
-                TextField("例如：小学四年级 / IELTS 备考", text: Binding(
+                TextField("例如：小学四年级 / IELTS 7.5", text: Binding(
                     get: { store.learnerProfile.gradeLabel },
                     set: { store.learnerProfile.gradeLabel = $0; store.persistState() }
                 ))
                 .textFieldStyle(.roundedBorder)
             }
 
-            VStack(alignment: .leading, spacing: 6) {
-                Text("家长寄语 / 今日备注")
-                    .font(.system(size: 12, weight: .medium))
+            VStack(alignment: .leading, spacing: 5) {
+                Text("家长寄语 / 今日鼓励")
+                    .font(.system(size: 11.5, weight: .medium))
                     .foregroundStyle(WKTheme.muted(scheme))
-                TextField("例如：每天坚持 10 分钟，发音和拼写越来越稳！", text: Binding(
+                TextField("例如：每天坚持 10 分钟，拼写越来越稳！", text: Binding(
                     get: { store.learnerProfile.parentNote },
                     set: { store.learnerProfile.parentNote = $0; store.persistState() }
                 ))
@@ -216,10 +235,7 @@ struct ReportView: View {
     private var reportCardPreview: some View {
         exportableReportCardView
             .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .strokeBorder(WKTheme.emerald.opacity(0.35), lineWidth: 1.5)
-            )
+            .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(WKTheme.emerald.opacity(0.35), lineWidth: 1))
     }
 
     private var exportableReportCardView: some View {
@@ -227,8 +243,8 @@ struct ReportView: View {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("WORDKEY · 每日拼写战报")
-                        .font(.system(size: 11, weight: .bold, design: .monospaced))
-                        .foregroundStyle(Color(red: 0.43, green: 0.91, blue: 0.72))
+                        .font(.system(size: 10.5, weight: .bold, design: .monospaced))
+                        .foregroundStyle(Color(red: 0.45, green: 0.90, blue: 0.78))
                     Text(store.learnerProfile.studentName.isEmpty ? "WordKey 学习者" : store.learnerProfile.studentName)
                         .font(.system(size: 20, weight: .bold))
                         .foregroundStyle(.white)
@@ -239,7 +255,7 @@ struct ReportView: View {
                     .foregroundStyle(.white.opacity(0.75))
             }
 
-            HStack(spacing: 12) {
+            HStack(spacing: 10) {
                 reportStatBox(label: "今日拼写", value: "\(store.todayPracticedCount) 词")
                 reportStatBox(label: "正确率", value: "\(store.stats.accuracy)%")
                 reportStatBox(label: "连续打卡", value: "\(streak.currentStreak) 天")
@@ -248,14 +264,14 @@ struct ReportView: View {
 
             HStack {
                 Text("当前词库：\(store.deckTitle)")
-                    .font(.system(size: 12, weight: .medium))
+                    .font(.system(size: 12))
                     .foregroundStyle(.white.opacity(0.85))
                 Spacer()
                 if !store.learnerProfile.gradeLabel.isEmpty {
                     Text(store.learnerProfile.gradeLabel)
-                        .font(.system(size: 11.5, weight: .semibold))
+                        .font(.system(size: 11, weight: .semibold))
                         .padding(.horizontal, 8)
-                        .padding(.vertical, 3)
+                        .padding(.vertical, 2.5)
                         .background(Color.white.opacity(0.14))
                         .clipShape(Capsule())
                         .foregroundStyle(.white)
@@ -276,10 +292,7 @@ struct ReportView: View {
         .padding(20)
         .background(
             LinearGradient(
-                colors: [
-                    Color(red: 0.035, green: 0.14, blue: 0.11),
-                    Color(red: 0.025, green: 0.25, blue: 0.18)
-                ],
+                colors: [Color(red: 0.04, green: 0.14, blue: 0.13), Color(red: 0.04, green: 0.27, blue: 0.23)],
                 startPoint: .topLeading,
                 endPoint: .bottomTrailing
             )
@@ -287,13 +300,9 @@ struct ReportView: View {
     }
 
     private func reportStatBox(label: String, value: String) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(label)
-                .font(.system(size: 10.5))
-                .foregroundStyle(.white.opacity(0.7))
-            Text(value)
-                .font(.system(size: 16, weight: .bold, design: .rounded))
-                .foregroundStyle(.white)
+        VStack(alignment: .leading, spacing: 3) {
+            Text(label).font(.system(size: 10.5)).foregroundStyle(.white.opacity(0.7))
+            Text(value).font(.system(size: 15.5, weight: .bold, design: .rounded)).foregroundStyle(.white)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(10)
@@ -305,16 +314,16 @@ struct ReportView: View {
         VStack(alignment: .leading, spacing: 12) {
             let unlocked = store.badges.filter { $0.unlocked }.count
             Text("成就徽章 (\(unlocked) / \(store.badges.count))")
-                .font(.system(size: 15, weight: .bold))
+                .font(.system(size: 14.5, weight: .bold))
 
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 220), spacing: 12)], spacing: 12) {
                 ForEach(store.badges) { badge in
                     HStack(spacing: 12) {
                         Image(systemName: badge.symbol)
-                            .font(.system(size: 20))
-                            .frame(width: 40, height: 40)
-                            .background(badge.unlocked ? WKTheme.emerald.opacity(0.15) : WKTheme.subtleSurface(scheme))
-                            .foregroundStyle(badge.unlocked ? WKTheme.emerald : WKTheme.muted(scheme).opacity(0.5))
+                            .font(.system(size: 18))
+                            .frame(width: 38, height: 38)
+                            .background(badge.unlocked ? WKTheme.accent(scheme).opacity(0.15) : WKTheme.subtleSurface(scheme))
+                            .foregroundStyle(badge.unlocked ? WKTheme.accent(scheme) : WKTheme.muted(scheme).opacity(0.45))
                             .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
 
                         VStack(alignment: .leading, spacing: 2) {

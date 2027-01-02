@@ -13,7 +13,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
         if !flag {
-            for window in sender.windows {
+            for window in sender.windows where window.canBecomeMain {
                 window.makeKeyAndOrderFront(nil)
             }
         }
@@ -32,16 +32,27 @@ struct WordKeyMacApp: App {
                 .environmentObject(store)
                 .frame(minWidth: 1040, minHeight: 680)
         }
-        .defaultSize(width: 1300, height: 840)
+        .defaultSize(width: 1280, height: 820)
         .commands {
             CommandGroup(replacing: .appSettings) {
                 Button("偏好设置...") {
                     store.isSettingsPresented = true
                 }
                 .keyboardShortcut(",", modifiers: .command)
+
+                Button("切换工作区模式（专注 / 引导）...") {
+                    store.isOnboardingPresented = true
+                }
             }
 
             CommandGroup(after: .newItem) {
+                Button("命令面板...") {
+                    store.isCommandPalettePresented.toggle()
+                }
+                .keyboardShortcut("k", modifiers: .command)
+
+                Divider()
+
                 Button("打印 A4 默写单...") {
                     store.isWorksheetPresented = true
                 }
@@ -64,6 +75,11 @@ struct WordKeyMacApp: App {
                     .keyboardShortcut("4", modifiers: .command)
 
                 Divider()
+
+                Button("切换练习模式") {
+                    store.cyclePracticeMode()
+                }
+                .keyboardShortcut("m", modifiers: [.command, .shift])
 
                 Button("开始今日艾宾浩斯复习") {
                     store.startEbbinghausReview()
@@ -89,52 +105,17 @@ struct WordKeyMacApp: App {
 
                 Divider()
 
-                Button("切换深浅色主题") {
+                Button("切换暖纸浅色 / 深墨暗色") {
                     store.toggleTheme()
                 }
                 .keyboardShortcut("l", modifiers: [.command, .shift])
             }
         }
 
-        // Native macOS Menu Bar Status Item
+        // Concept Board Screen 06: Native macOS MenuBarExtra 1-Min Micro Burst Window
         MenuBarExtra {
-            VStack(alignment: .leading, spacing: 6) {
-                Text("WordKey 词键 · macOS")
-                    .font(.headline)
-                Text("今日已拼 \(store.todayPracticedCount) 词 · 连续打卡 \(store.streakSummary.currentStreak) 天")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                if !store.dueWords.isEmpty {
-                    Text("艾宾浩斯今日到期：\(store.dueWords.count) 词")
-                        .font(.caption)
-                        .foregroundStyle(WKTheme.amber)
-                }
-                Divider()
-                Button("打开主窗口") {
-                    NSApp.activate(ignoringOtherApps: true)
-                    NSApp.windows.first?.makeKeyAndOrderFront(nil)
-                }
-                Button("开始今日艾宾浩斯复习") {
-                    NSApp.activate(ignoringOtherApps: true)
-                    NSApp.windows.first?.makeKeyAndOrderFront(nil)
-                    store.startEbbinghausReview()
-                }
-                Button("打开 15 套离线词库") {
-                    NSApp.activate(ignoringOtherApps: true)
-                    NSApp.windows.first?.makeKeyAndOrderFront(nil)
-                    store.activeSection = .library
-                }
-                Button("打印 A4 默写单") {
-                    NSApp.activate(ignoringOtherApps: true)
-                    NSApp.windows.first?.makeKeyAndOrderFront(nil)
-                    store.isWorksheetPresented = true
-                }
-                Divider()
-                Button("退出 WordKey") {
-                    NSApp.terminate(nil)
-                }
-            }
-            .padding(6)
+            MenuBarBurstView()
+                .environmentObject(store)
         } label: {
             HStack(spacing: 3) {
                 Image(systemName: "keyboard")
@@ -143,5 +124,6 @@ struct WordKeyMacApp: App {
                 }
             }
         }
+        .menuBarExtraStyle(.window)
     }
 }
