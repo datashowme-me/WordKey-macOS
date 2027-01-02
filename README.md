@@ -10,12 +10,12 @@
   - **专注盲打（Focus Mode）**：暖纸浅色 / 深墨暗色极简画布、克制单色键帽、零干扰排布、支持 `⌘K` 全局命令面板。
   - **引导学习（Guided Mode）**：适合学生与启蒙阶段，提供星标打卡进度、柔和马卡龙十指分区键盘、`Press X` 按键浮标提示、音节拆分与侧边栏学员等级卡片。
 - **MenuBarExtra 1 分钟微练习弹窗**：点击 macOS 顶部状态栏图标即可展开 60 秒 5 词微练习弹窗，无需打开主窗口即可随时刷词。
-- **`⌘K` 全局命令面板**：全键盘检索快速切换 15 套词库、练习模式、双工作区、深浅色主题、机械轴音效与 A4 打印。
+- **`⌘K` 全局命令面板**：全键盘检索快速切换 13 套词库、练习模式、双工作区、深浅色主题、机械轴音效与 A4 打印。
 - **5 种分离练习模式**：跟打、默写、听写、语境填空（例句自动挖空）、无提示独立测试；常驻 `NSEvent` 键盘捕获（中文输入法下也能直接盲打英文）。
-- **真实机械轴音效与 3 级发音管线**：
-  - `AVAudioEngine` 复音预解码播放 5 种真实机械轴录音（Cherry 茶轴 / Holy Panda / Gateron 墨黑 / Topre 静电容 / Cherry 青轴）与提示音。
+- **程序化合成机械轴音效与 3 级发音管线**：
+  - `AVAudioEngine` 复音零延迟播放 5 种由 Swift 物理声学算法实时合成的键击音色（温润茶轴 / 石子麻将音 / 沉稳线性轴 / 静电容 / 清脆青轴），**不包含任何第三方音频文件或商业轴体商标**。
   - 优先在线词典真人语音（本地缓存），离线自动回退至 macOS 原生 `AVSpeechSynthesizer`。
-- **15 套内置离线词库 + 6 阶艾宾浩斯生词本**：卡片进度条 + 6 圆点遗忘曲线阶段可视化（0 / 1 / 2 / 4 / 7 / 15 天）、屈折词形归一化、标签编辑、Anki TSV 与 CSV 原生导出。
+- **13 套内置离线词库（12 套 42,555 词 + 精选核心词表）+ 6 阶艾宾浩斯生词本**：卡片进度条 + 6 圆点遗忘曲线阶段可视化（0 / 1 / 2 / 4 / 7 / 15 天）、屈折词形归一化、标签编辑、Anki TSV 与 CSV 原生导出。
 - **双栏文章提词器**：外刊示范与粘贴/导入 `.txt/.md`，支持「全部 / 新词 / 学习中 / 已掌握」状态筛选与一键导入练习词表。
 - **掌握度分析与家长战报**：Apple Swift Charts 14 天双线趋势图、7 天延迟留存复测、成就徽章与高清 PNG 战报导出。
 - **分栏实时 A4 默写单打印**：左栏拟真 A4 预览 + 右栏实时参数配置（1/2 栏、音标、下划线、姓名日期栏、底部 Word Bank、字号），直连 macOS `NSPrintOperation` 打印或存为 PDF。
@@ -54,6 +54,17 @@ open build/Fountype.app
 
 ## 词库与音效许可说明
 
-内置词库与机械轴采样音源的开源归属与许可详情见：
-- `Resources/dicts/NOTICE.md`
-- `Resources/dicts/COPYING.txt` (GPL-3.0)
+- 全部内置离线词库由 **MIT 协议 [ECDICT](https://github.com/skywind3000/ECDICT)** 词库数据重新生成，`passages.json` 为原创双语短文；**不含任何 GPL 数据集、第三方教材/出版社内容或商业轴体商标**。
+- 归属与许可全文见 `Resources/dicts/LICENSE_ATTRIBUTIONS.md`。
+- 单词朗读仅使用系统离线 `AVSpeechSynthesizer`；键盘音效为本地算法合成，零第三方音频素材。
+
+## App Store 上架
+
+工程已配置 Mac App Store / iPadOS 自动签名（Team `7T5TZY885W`）、隐私清单与导出选项，一键归档并导出分发件：
+
+```bash
+./scripts/release_appstore.sh            # 归档 + 导出 .ipa / .pkg（需 Xcode）
+UPLOAD=1 ./scripts/release_appstore.sh   # 追加上传到 App Store Connect
+```
+
+详见 `docs/APP_STORE_RELEASE_GUIDE.md`。
