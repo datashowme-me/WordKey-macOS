@@ -64,7 +64,7 @@ cat > "$CONTENTS_DIR/Info.plist" <<'PLIST'
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
-    <string>1.3.0</string>
+    <string>$(VERSION)</string>
     <key>CFBundleVersion</key>
     <string>1</string>
     <key>LSApplicationCategoryType</key>
@@ -72,8 +72,6 @@ cat > "$CONTENTS_DIR/Info.plist" <<'PLIST'
     <key>LSMinimumSystemVersion</key>
     <string>14.0</string>
     <key>NSHighResolutionCapable</key>
-    <true/>
-    <key>NSObservationTrackingEnabled</key>
     <true/>
     <key>ITSAppUsesNonExemptEncryption</key>
     <false/>
@@ -84,6 +82,9 @@ cat > "$CONTENTS_DIR/Info.plist" <<'PLIST'
 </dict>
 </plist>
 PLIST
+
+VERSION="${VERSION:-1.0.0}"
+/usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $VERSION" "$CONTENTS_DIR/Info.plist" >/dev/null
 
 echo "==> 4. Ad-hoc signing Fountype.app..."
 codesign --force --deep --sign - "$APP_BUNDLE"

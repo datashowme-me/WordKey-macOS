@@ -1,4 +1,4 @@
-# Fountype · 思涌 — App Store Connect 提审物料包（v1.3.0 / Build 1）
+# Fountype · 思涌 — App Store Connect 提审物料包（v1.0.0 / Build 1）
 
 > 复制粘贴即可用。Bundle ID `me.datashowme.fountype`，多平台 App（macOS 14+ / iPadOS 17+，iPad only，iPhone 不支持）。
 > Team `7T5TZY885W`。截图见 `docs/appstore/screenshots/{macos,ipad}`。
@@ -90,7 +90,7 @@ macOS 14.0 Sonoma 或更高；iPadOS 17.0 或更高（需 iPad，支持外接键
 背单词,默写,盲打,打字,英语,词典,艾宾浩斯,听写,词库,离线,学习,家长,打印,四六级,考研,雅思,托福
 ```
 
-**更新说明（1.3.0）**
+**更新说明（1.0.0）**
 
 ```
 首个 App Store 版本：双工作区模式、五种练习模式、13 套离线词库、6 阶艾宾浩斯复习、文章提词器、掌握度战报、A4 默写单打印与 macOS 菜单栏 1 分钟微练习。
